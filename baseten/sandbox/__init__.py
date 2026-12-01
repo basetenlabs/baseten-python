@@ -30,6 +30,11 @@ from baseten.sandbox._client import (
     SandboxCreateResult,
 )
 from baseten.sandbox._common import AsyncSandboxStream, SandboxStream
+from baseten.sandbox._drives import (
+    AsyncSandboxDrives,
+    SandboxDriveMount,
+    SandboxDrives,
+)
 from baseten.sandbox._errors import (
     ImageBuildError,
     ImageUploadError,
@@ -127,6 +132,7 @@ __all__ = [
     "AsyncSandbox",
     "AsyncSandboxClient",
     "AsyncSandboxCreateResult",
+    "AsyncSandboxDrives",
     "AsyncSandboxFileSystem",
     "AsyncSandboxPreviews",
     "AsyncSandboxProcess",
@@ -156,6 +162,8 @@ __all__ = [
     "SandboxClient",
     "SandboxClientOptions",
     "SandboxCreateResult",
+    "SandboxDriveMount",
+    "SandboxDrives",
     "SandboxEnvValue",
     "SandboxError",
     "SandboxExpirationAction",

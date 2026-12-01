@@ -11,6 +11,13 @@ import httpx
 from pydantic import BaseModel
 
 from ._models import (
+    AccessAssignment,
+    AccessAssignments,
+    AccessAssignmentTombstone,
+    AccessPermissions,
+    AccessRoleDetail,
+    AccessRoles,
+    AccessRoleTombstone,
     AccessTrustRule,
     AccessTrustRules,
     ActivateResponse,
@@ -25,8 +32,12 @@ from ._models import (
     ChainEnvironment,
     Chains,
     ChainTombstone,
+    CheckAccessRequest,
+    CheckAccessResponse,
     CleanupImagesParams,
     CleanupSandboxImagesResponse,
+    CreateAccessAssignmentRequest,
+    CreateAccessRoleRequest,
     CreateAccessTrustRuleRequest,
     CreateApiKeyForGroupRequest,
     CreateApiKeyForGroupResponse,
@@ -36,6 +47,8 @@ from ._models import (
     CreateDeploymentPatchResponse,
     CreatedGridMachineUser,
     CreatedModelDeployment,
+    CreateDriveParams,
+    CreateDriveRequest,
     CreateEndpointRequest,
     CreateEnvironmentRequest,
     CreateGridConnectionRequest,
@@ -78,6 +91,7 @@ from ._models import (
     DeactivateResponse,
     DeletedAccessTrustRule,
     DeletedIdentityProvider,
+    DeleteDriveParams,
     DeletedServiceAccount,
     DeleteImageParams,
     DeleteImageTagParams,
@@ -102,6 +116,8 @@ from ._models import (
     DeploymentTombstone,
     DownloadDeploymentResponse,
     DownloadTrainingJobResponse,
+    Drive,
+    EffectiveAccess,
     Endpoint,
     EndpointsResponse,
     EndpointTombstone,
@@ -113,7 +129,10 @@ from ._models import (
     ExploreMetadataResponse,
     GatewayEventsResponse,
     GatewayKeyInfo,
+    GetAccessAssignmentsParams,
     GetAccessIdentityProvidersParams,
+    GetAccessRolesParams,
+    GetAccessRolesRoleIdParams,
     GetAccessTrustRulesParams,
     GetApiKeysParams,
     GetAuditLogsParams,
@@ -127,6 +146,7 @@ from ._models import (
     GetChainsDeploymentsChainletsLogsParams,
     GetDeploymentLogsRequest,
     GetDeploymentPatchesStateResponse,
+    GetDriveParams,
     GetExploreMetadataParams,
     GetGatewayEventsParams,
     GetGridConnectionsParams,
@@ -198,12 +218,15 @@ from ._models import (
     GetTrainingProjectsJobsCheckpointFilesParams,
     GetTrainingProjectsJobsLogsParams,
     GetTrainingProjectsJobsMetricsParams,
+    GetTrainingProjectsJobsParams,
     GetTrainingProjectsParams,
     GetUsersParams,
     GetVolumesNamespacesParams,
     GetVolumesParams,
     GetVolumesSyncsParams,
     GetVolumesVersionsParams,
+    GetVolumesVersionsVolumeVersionParams,
+    GetVolumesVolumeNameParams,
     GridConnection,
     GridConnectionsResponse,
     GridConnectionTombstone,
@@ -222,6 +245,9 @@ from ._models import (
     GridToken,
     Group,
     GroupsResponse,
+    HotLoadRequest,
+    HotLoadResponse,
+    HotLoadStatus,
     IdentityProvider,
     IdentityProviders,
     InstanceTypePrices,
@@ -234,6 +260,8 @@ from ._models import (
     LibraryListingVersions,
     LibraryListingVersionTombstone,
     ListAuditLogsResponse,
+    ListDrivesParams,
+    ListDrivesResponse,
     ListImagesParams,
     ListImageTagsParams,
     ListLoopsCheckpointsResponse,
@@ -311,6 +339,7 @@ from ._models import (
     ServiceAccount,
     ServiceAccounts,
     SetLoopsCheckpointTtlRequest,
+    SetTrainingJobCheckpointTtlRequest,
     SetVolumeTagRequest,
     SetVolumeTagResponse,
     SignalPromotionResponse,
@@ -329,8 +358,10 @@ from ._models import (
     TokenExchangeRequest,
     TokenExchangeResponse,
     ToolCallUsageResponse,
+    TrainingJobCheckpoint,
     TrainingJobTombstone,
     TrainingProjectTombstone,
+    UpdateAccessRoleRequest,
     UpdateAccessTrustRuleRequest,
     UpdateAutoscalingSettings,
     UpdateAutoscalingSettingsResponse,
@@ -340,6 +371,8 @@ from ._models import (
     UpdateChainletEnvironmentInstanceTypeRequest,
     UpdateChainletEnvironmentInstanceTypeResponse,
     UpdateDeploymentRequest,
+    UpdateDriveParams,
+    UpdateDriveRequest,
     UpdateEndpointRequest,
     UpdateEnvironmentGroupRequest,
     UpdateEnvironmentRequest,
@@ -460,6 +493,23 @@ class ApiClient:
             ),
         )
 
+    def create_drive(
+        self, *, params: CreateDriveParams | None = None, request: CreateDriveRequest
+    ) -> Drive:
+        """Create a drive"""
+        return self._do_json(
+            Drive,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/drives/instances",
+                path_args=[],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
     def create_sandbox(
         self,
         *,
@@ -543,6 +593,23 @@ class ApiClient:
             ),
         )
 
+    def delete_access_assignments(
+        self, *, assignment_id: str
+    ) -> AccessAssignmentTombstone:
+        """Removes a role assignment"""
+        return self._do_json(
+            AccessAssignmentTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/access/assignments/{}",
+                path_args=[assignment_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def delete_access_identity_providers(
         self, *, identity_provider_id: str
     ) -> DeletedIdentityProvider:
@@ -553,6 +620,21 @@ class ApiClient:
                 method="DELETE",
                 path_fmt="/v1/access/identity_providers/{}",
                 path_args=[identity_provider_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def delete_access_roles(self, *, role_id: str) -> AccessRoleTombstone:
+        """Deletes a custom role"""
+        return self._do_json(
+            AccessRoleTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/access/roles/{}",
+                path_args=[role_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -620,6 +702,23 @@ class ApiClient:
                 body=None,
                 query=None,
                 success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def delete_drive(
+        self, *, drive_name: str, params: DeleteDriveParams | None = None
+    ) -> Drive:
+        """Delete a drive"""
+        return self._do_json(
+            Drive,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/drives/instances/{}",
+                path_args=[drive_name],
+                body=None,
+                query=params,
+                success_codes=[202],
                 error_codes=None,
             ),
         )
@@ -1110,6 +1209,40 @@ class ApiClient:
             ),
         )
 
+    def get_access_assignments(
+        self, *, params: GetAccessAssignmentsParams | None = None
+    ) -> AccessAssignments:
+        """Lists role assignments"""
+        return self._do_json(
+            AccessAssignments,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/assignments",
+                path_args=[],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_access_assignments_assignment_id(
+        self, *, assignment_id: str
+    ) -> AccessAssignment:
+        """Gets a role assignment"""
+        return self._do_json(
+            AccessAssignment,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/assignments/{}",
+                path_args=[assignment_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_access_identity_providers(
         self, *, params: GetAccessIdentityProvidersParams | None = None
     ) -> IdentityProviders:
@@ -1144,6 +1277,21 @@ class ApiClient:
             ),
         )
 
+    def get_access_permissions(self) -> AccessPermissions:
+        """Lists permissions and their categories"""
+        return self._do_json(
+            AccessPermissions,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/permissions",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_access_predefined_identity_providers(self) -> PredefinedIdentityProviders:
         """Lists predefined identity providers"""
         return self._do_json(
@@ -1154,6 +1302,40 @@ class ApiClient:
                 path_args=[],
                 body=None,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_access_roles(
+        self, *, params: GetAccessRolesParams | None = None
+    ) -> AccessRoles:
+        """Lists roles"""
+        return self._do_json(
+            AccessRoles,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/roles",
+                path_args=[],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_access_roles_role_id(
+        self, *, role_id: str, params: GetAccessRolesRoleIdParams | None = None
+    ) -> AccessRoleDetail:
+        """Gets a role"""
+        return self._do_json(
+            AccessRoleDetail,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/roles/{}",
+                path_args=[role_id],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -1434,6 +1616,23 @@ class ApiClient:
                 path_args=[chain_id, env_name],
                 body=None,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_drive(
+        self, *, drive_name: str, params: GetDriveParams | None = None
+    ) -> Drive:
+        """Get a drive"""
+        return self._do_json(
+            Drive,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/drives/instances/{}",
+                path_args=[drive_name],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -2373,6 +2572,23 @@ class ApiClient:
             ),
         )
 
+    def get_models_deployments_hot_load(
+        self, *, model_id: str, deployment_id: str
+    ) -> HotLoadStatus:
+        """Gets a deployment's RL weight-sync status"""
+        return self._do_json(
+            HotLoadStatus,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/models/{}/deployments/{}/hot_load",
+                path_args=[model_id, deployment_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_models_deployments_logs(
         self,
         *,
@@ -2862,6 +3078,23 @@ class ApiClient:
             ),
         )
 
+    def get_service_accounts_access(
+        self, *, service_account_id: str
+    ) -> EffectiveAccess:
+        """Gets a service account's roles and the permissions they grant"""
+        return self._do_json(
+            EffectiveAccess,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/service_accounts/{}/access",
+                path_args=[service_account_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_service_accounts_service_account_id(
         self, *, service_account_id: str
     ) -> ServiceAccount:
@@ -3089,7 +3322,10 @@ class ApiClient:
         )
 
     def get_training_projects_jobs(
-        self, *, training_project_id: str
+        self,
+        *,
+        training_project_id: str,
+        params: GetTrainingProjectsJobsParams | None = None,
     ) -> ListTrainingJobsResponse:
         """Lists training jobs"""
         return self._do_json(
@@ -3099,7 +3335,7 @@ class ApiClient:
                 path_fmt="/v1/training_projects/{}/jobs",
                 path_args=[training_project_id],
                 body=None,
-                query=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -3268,6 +3504,21 @@ class ApiClient:
             ),
         )
 
+    def get_users_access(self, *, user_id: str) -> EffectiveAccess:
+        """Gets a user's roles and the permissions they grant"""
+        return self._do_json(
+            EffectiveAccess,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/users/{}/access",
+                path_args=[user_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_users_me(self) -> UserInfo:
         """Gets the authenticated user"""
         return self._do_json(
@@ -3275,6 +3526,21 @@ class ApiClient:
             _ApiRequest(
                 method="GET",
                 path_fmt="/v1/users/me",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_users_me_access(self) -> EffectiveAccess:
+        """Gets your roles and the permissions they grant"""
+        return self._do_json(
+            EffectiveAccess,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/users/me/access",
                 path_args=[],
                 body=None,
                 query=None,
@@ -3384,7 +3650,12 @@ class ApiClient:
         )
 
     def get_volumes_versions_volume_version(
-        self, *, volume_namespace: str, volume_name: str, volume_version: str
+        self,
+        *,
+        volume_namespace: str,
+        volume_name: str,
+        volume_version: str,
+        params: GetVolumesVersionsVolumeVersionParams | None = None,
     ) -> VolumeVersionDetail:
         """Gets one version of a volume"""
         return self._do_json(
@@ -3394,14 +3665,18 @@ class ApiClient:
                 path_fmt="/v1/volumes/{}/{}/versions/{}",
                 path_args=[volume_namespace, volume_name, volume_version],
                 body=None,
-                query=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
         )
 
     def get_volumes_volume_name(
-        self, *, volume_namespace: str, volume_name: str
+        self,
+        *,
+        volume_namespace: str,
+        volume_name: str,
+        params: GetVolumesVolumeNameParams | None = None,
     ) -> Volume:
         """Gets a volume"""
         return self._do_json(
@@ -3411,7 +3686,24 @@ class ApiClient:
                 path_fmt="/v1/volumes/{}/{}",
                 path_args=[volume_namespace, volume_name],
                 body=None,
-                query=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def list_drives(
+        self, *, params: ListDrivesParams | None = None
+    ) -> ListDrivesResponse:
+        """List drives"""
+        return self._do_json(
+            ListDrivesResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/drives/instances",
+                path_args=[],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -3548,6 +3840,23 @@ class ApiClient:
                 method="PATCH",
                 path_fmt="/v1/access/identity_providers/{}",
                 path_args=[identity_provider_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def patch_access_roles(
+        self, *, role_id: str, request: UpdateAccessRoleRequest
+    ) -> AccessRoleDetail:
+        """Updates a custom role"""
+        return self._do_json(
+            AccessRoleDetail,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/access/roles/{}",
+                path_args=[role_id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -4050,6 +4359,38 @@ class ApiClient:
             ),
         )
 
+    def post_access_assignments(
+        self, *, request: CreateAccessAssignmentRequest
+    ) -> AccessAssignment:
+        """Assigns a role"""
+        return self._do_json(
+            AccessAssignment,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/access/assignments",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def post_access_check(self, *, request: CheckAccessRequest) -> CheckAccessResponse:
+        """Checks whether you hold permissions"""
+        return self._do_json(
+            CheckAccessResponse,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/access/check",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def post_access_identity_providers(
         self, *, request: CreateIdentityProviderRequest
     ) -> IdentityProvider:
@@ -4076,6 +4417,23 @@ class ApiClient:
             _ApiRequest(
                 method="POST",
                 path_fmt="/v1/access/identity_providers/verify",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def post_access_roles(
+        self, *, request: CreateAccessRoleRequest
+    ) -> AccessRoleDetail:
+        """Creates a custom role"""
+        return self._do_json(
+            AccessRoleDetail,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/access/roles",
                 path_args=[],
                 body=request,
                 query=None,
@@ -4730,6 +5088,23 @@ class ApiClient:
                 path_fmt="/v1/models/{}/deployments/development/retry",
                 path_args=[model_id],
                 body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def post_models_deployments_hot_load(
+        self, *, model_id: str, deployment_id: str, request: HotLoadRequest
+    ) -> HotLoadResponse:
+        """Sets the snapshot a deployment's replicas hot-load"""
+        return self._do_json(
+            HotLoadResponse,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/models/{}/deployments/{}/hot_load",
+                path_args=[model_id, deployment_id],
+                body=request,
                 query=None,
                 success_codes=[200],
                 error_codes=None,
@@ -5537,6 +5912,49 @@ class ApiClient:
             ),
         )
 
+    def put_training_projects_jobs_checkpoints_ttl(
+        self,
+        *,
+        training_project_id: str,
+        training_job_id: str,
+        checkpoint_id: str,
+        request: SetTrainingJobCheckpointTtlRequest,
+    ) -> TrainingJobCheckpoint:
+        """Sets a training job checkpoint's TTL"""
+        return self._do_json(
+            TrainingJobCheckpoint,
+            _ApiRequest(
+                method="PUT",
+                path_fmt="/v1/training_projects/{}/jobs/{}/checkpoints/{}/ttl",
+                path_args=[training_project_id, training_job_id, checkpoint_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def update_drive(
+        self,
+        *,
+        drive_name: str,
+        params: UpdateDriveParams | None = None,
+        request: UpdateDriveRequest,
+    ) -> Drive:
+        """Update a drive"""
+        return self._do_json(
+            Drive,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/drives/instances/{}",
+                path_args=[drive_name],
+                body=request,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def update_sandbox(
         self,
         *,
@@ -5728,6 +6146,23 @@ class AsyncApiClient:
             ),
         )
 
+    async def create_drive(
+        self, *, params: CreateDriveParams | None = None, request: CreateDriveRequest
+    ) -> Drive:
+        """Create a drive"""
+        return await self._do_json(
+            Drive,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/drives/instances",
+                path_args=[],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
     async def create_sandbox(
         self,
         *,
@@ -5811,6 +6246,23 @@ class AsyncApiClient:
             ),
         )
 
+    async def delete_access_assignments(
+        self, *, assignment_id: str
+    ) -> AccessAssignmentTombstone:
+        """Removes a role assignment"""
+        return await self._do_json(
+            AccessAssignmentTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/access/assignments/{}",
+                path_args=[assignment_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def delete_access_identity_providers(
         self, *, identity_provider_id: str
     ) -> DeletedIdentityProvider:
@@ -5821,6 +6273,21 @@ class AsyncApiClient:
                 method="DELETE",
                 path_fmt="/v1/access/identity_providers/{}",
                 path_args=[identity_provider_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def delete_access_roles(self, *, role_id: str) -> AccessRoleTombstone:
+        """Deletes a custom role"""
+        return await self._do_json(
+            AccessRoleTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/access/roles/{}",
+                path_args=[role_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -5888,6 +6355,23 @@ class AsyncApiClient:
                 body=None,
                 query=None,
                 success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def delete_drive(
+        self, *, drive_name: str, params: DeleteDriveParams | None = None
+    ) -> Drive:
+        """Delete a drive"""
+        return await self._do_json(
+            Drive,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/drives/instances/{}",
+                path_args=[drive_name],
+                body=None,
+                query=params,
+                success_codes=[202],
                 error_codes=None,
             ),
         )
@@ -6380,6 +6864,40 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_access_assignments(
+        self, *, params: GetAccessAssignmentsParams | None = None
+    ) -> AccessAssignments:
+        """Lists role assignments"""
+        return await self._do_json(
+            AccessAssignments,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/assignments",
+                path_args=[],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_access_assignments_assignment_id(
+        self, *, assignment_id: str
+    ) -> AccessAssignment:
+        """Gets a role assignment"""
+        return await self._do_json(
+            AccessAssignment,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/assignments/{}",
+                path_args=[assignment_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_access_identity_providers(
         self, *, params: GetAccessIdentityProvidersParams | None = None
     ) -> IdentityProviders:
@@ -6414,6 +6932,21 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_access_permissions(self) -> AccessPermissions:
+        """Lists permissions and their categories"""
+        return await self._do_json(
+            AccessPermissions,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/permissions",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_access_predefined_identity_providers(
         self,
     ) -> PredefinedIdentityProviders:
@@ -6426,6 +6959,40 @@ class AsyncApiClient:
                 path_args=[],
                 body=None,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_access_roles(
+        self, *, params: GetAccessRolesParams | None = None
+    ) -> AccessRoles:
+        """Lists roles"""
+        return await self._do_json(
+            AccessRoles,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/roles",
+                path_args=[],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_access_roles_role_id(
+        self, *, role_id: str, params: GetAccessRolesRoleIdParams | None = None
+    ) -> AccessRoleDetail:
+        """Gets a role"""
+        return await self._do_json(
+            AccessRoleDetail,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/access/roles/{}",
+                path_args=[role_id],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -6706,6 +7273,23 @@ class AsyncApiClient:
                 path_args=[chain_id, env_name],
                 body=None,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_drive(
+        self, *, drive_name: str, params: GetDriveParams | None = None
+    ) -> Drive:
+        """Get a drive"""
+        return await self._do_json(
+            Drive,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/drives/instances/{}",
+                path_args=[drive_name],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -7649,6 +8233,23 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_models_deployments_hot_load(
+        self, *, model_id: str, deployment_id: str
+    ) -> HotLoadStatus:
+        """Gets a deployment's RL weight-sync status"""
+        return await self._do_json(
+            HotLoadStatus,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/models/{}/deployments/{}/hot_load",
+                path_args=[model_id, deployment_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_models_deployments_logs(
         self,
         *,
@@ -8138,6 +8739,23 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_service_accounts_access(
+        self, *, service_account_id: str
+    ) -> EffectiveAccess:
+        """Gets a service account's roles and the permissions they grant"""
+        return await self._do_json(
+            EffectiveAccess,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/service_accounts/{}/access",
+                path_args=[service_account_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_service_accounts_service_account_id(
         self, *, service_account_id: str
     ) -> ServiceAccount:
@@ -8365,7 +8983,10 @@ class AsyncApiClient:
         )
 
     async def get_training_projects_jobs(
-        self, *, training_project_id: str
+        self,
+        *,
+        training_project_id: str,
+        params: GetTrainingProjectsJobsParams | None = None,
     ) -> ListTrainingJobsResponse:
         """Lists training jobs"""
         return await self._do_json(
@@ -8375,7 +8996,7 @@ class AsyncApiClient:
                 path_fmt="/v1/training_projects/{}/jobs",
                 path_args=[training_project_id],
                 body=None,
-                query=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -8544,6 +9165,21 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_users_access(self, *, user_id: str) -> EffectiveAccess:
+        """Gets a user's roles and the permissions they grant"""
+        return await self._do_json(
+            EffectiveAccess,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/users/{}/access",
+                path_args=[user_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_users_me(self) -> UserInfo:
         """Gets the authenticated user"""
         return await self._do_json(
@@ -8551,6 +9187,21 @@ class AsyncApiClient:
             _ApiRequest(
                 method="GET",
                 path_fmt="/v1/users/me",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_users_me_access(self) -> EffectiveAccess:
+        """Gets your roles and the permissions they grant"""
+        return await self._do_json(
+            EffectiveAccess,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/users/me/access",
                 path_args=[],
                 body=None,
                 query=None,
@@ -8662,7 +9313,12 @@ class AsyncApiClient:
         )
 
     async def get_volumes_versions_volume_version(
-        self, *, volume_namespace: str, volume_name: str, volume_version: str
+        self,
+        *,
+        volume_namespace: str,
+        volume_name: str,
+        volume_version: str,
+        params: GetVolumesVersionsVolumeVersionParams | None = None,
     ) -> VolumeVersionDetail:
         """Gets one version of a volume"""
         return await self._do_json(
@@ -8672,14 +9328,18 @@ class AsyncApiClient:
                 path_fmt="/v1/volumes/{}/{}/versions/{}",
                 path_args=[volume_namespace, volume_name, volume_version],
                 body=None,
-                query=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
         )
 
     async def get_volumes_volume_name(
-        self, *, volume_namespace: str, volume_name: str
+        self,
+        *,
+        volume_namespace: str,
+        volume_name: str,
+        params: GetVolumesVolumeNameParams | None = None,
     ) -> Volume:
         """Gets a volume"""
         return await self._do_json(
@@ -8689,7 +9349,24 @@ class AsyncApiClient:
                 path_fmt="/v1/volumes/{}/{}",
                 path_args=[volume_namespace, volume_name],
                 body=None,
-                query=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def list_drives(
+        self, *, params: ListDrivesParams | None = None
+    ) -> ListDrivesResponse:
+        """List drives"""
+        return await self._do_json(
+            ListDrivesResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/drives/instances",
+                path_args=[],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -8826,6 +9503,23 @@ class AsyncApiClient:
                 method="PATCH",
                 path_fmt="/v1/access/identity_providers/{}",
                 path_args=[identity_provider_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def patch_access_roles(
+        self, *, role_id: str, request: UpdateAccessRoleRequest
+    ) -> AccessRoleDetail:
+        """Updates a custom role"""
+        return await self._do_json(
+            AccessRoleDetail,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/access/roles/{}",
+                path_args=[role_id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -9330,6 +10024,40 @@ class AsyncApiClient:
             ),
         )
 
+    async def post_access_assignments(
+        self, *, request: CreateAccessAssignmentRequest
+    ) -> AccessAssignment:
+        """Assigns a role"""
+        return await self._do_json(
+            AccessAssignment,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/access/assignments",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def post_access_check(
+        self, *, request: CheckAccessRequest
+    ) -> CheckAccessResponse:
+        """Checks whether you hold permissions"""
+        return await self._do_json(
+            CheckAccessResponse,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/access/check",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def post_access_identity_providers(
         self, *, request: CreateIdentityProviderRequest
     ) -> IdentityProvider:
@@ -9356,6 +10084,23 @@ class AsyncApiClient:
             _ApiRequest(
                 method="POST",
                 path_fmt="/v1/access/identity_providers/verify",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def post_access_roles(
+        self, *, request: CreateAccessRoleRequest
+    ) -> AccessRoleDetail:
+        """Creates a custom role"""
+        return await self._do_json(
+            AccessRoleDetail,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/access/roles",
                 path_args=[],
                 body=request,
                 query=None,
@@ -10018,6 +10763,23 @@ class AsyncApiClient:
                 path_fmt="/v1/models/{}/deployments/development/retry",
                 path_args=[model_id],
                 body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def post_models_deployments_hot_load(
+        self, *, model_id: str, deployment_id: str, request: HotLoadRequest
+    ) -> HotLoadResponse:
+        """Sets the snapshot a deployment's replicas hot-load"""
+        return await self._do_json(
+            HotLoadResponse,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/models/{}/deployments/{}/hot_load",
+                path_args=[model_id, deployment_id],
+                body=request,
                 query=None,
                 success_codes=[200],
                 error_codes=None,
@@ -10824,6 +11586,49 @@ class AsyncApiClient:
                 path_args=[checkpoint_id],
                 body=request,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def put_training_projects_jobs_checkpoints_ttl(
+        self,
+        *,
+        training_project_id: str,
+        training_job_id: str,
+        checkpoint_id: str,
+        request: SetTrainingJobCheckpointTtlRequest,
+    ) -> TrainingJobCheckpoint:
+        """Sets a training job checkpoint's TTL"""
+        return await self._do_json(
+            TrainingJobCheckpoint,
+            _ApiRequest(
+                method="PUT",
+                path_fmt="/v1/training_projects/{}/jobs/{}/checkpoints/{}/ttl",
+                path_args=[training_project_id, training_job_id, checkpoint_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def update_drive(
+        self,
+        *,
+        drive_name: str,
+        params: UpdateDriveParams | None = None,
+        request: UpdateDriveRequest,
+    ) -> Drive:
+        """Update a drive"""
+        return await self._do_json(
+            Drive,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/drives/instances/{}",
+                path_args=[drive_name],
+                body=request,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),

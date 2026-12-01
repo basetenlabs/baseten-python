@@ -10,6 +10,12 @@ To authenticate without an API key, pass :class:`WorkloadIdentityCredentials`
 or :class:`AsyncWorkloadIdentityCredentials` as a client's ``credentials``.
 """
 
+from baseten.client._drive import (
+    AsyncDriveClient,
+    DriveClient,
+    DriveInfo,
+    DriveStatus,
+)
 from baseten.client._inference import (
     AsyncInferenceClient,
     InferenceClient,
@@ -43,12 +49,16 @@ __all__ = [
     "AccessToken",
     "AccessTokenOptions",
     "AsyncCredentials",
+    "AsyncDriveClient",
     "AsyncIdentityTokenProvider",
     "AsyncInferenceClient",
     "AsyncManagementClient",
     "AsyncSandboxClient",
     "AsyncWorkloadIdentityCredentials",
     "Credentials",
+    "DriveClient",
+    "DriveInfo",
+    "DriveStatus",
     "IdentityTokenProvider",
     "IdentityTokenProviderContext",
     "InferenceClient",
