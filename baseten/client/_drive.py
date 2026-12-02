@@ -427,6 +427,9 @@ class _DriveTokenAuth(httpx.Auth):
             self._cache.invalidate(token)
             if not replayable or retry == _DRIVE_TOKEN_INVALIDATION_MAX_RETRIES:
                 return
+            # Read before minting the replacement, which goes through the same
+            # client and would otherwise wait on this response's connection.
+            response.read()
             if retry > 0:
                 time.sleep(_drive_token_revoked_retry_delay_sec)
 
@@ -452,6 +455,7 @@ class _AsyncDriveTokenAuth(httpx.Auth):
             self._cache.invalidate(token)
             if not replayable or retry == _DRIVE_TOKEN_INVALIDATION_MAX_RETRIES:
                 return
+            await response.aread()
             if retry > 0:
                 await asyncio.sleep(_drive_token_revoked_retry_delay_sec)
 
