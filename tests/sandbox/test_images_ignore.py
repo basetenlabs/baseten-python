@@ -22,6 +22,7 @@ from baseten.sandbox._images_ignore import read_ignore_file
         ("app/.env", True),
         (".env.local", True),
         (".envrc", True),
+        (".baseten", True),
         (".blaxel", True),
         (".env.build", True),
         ("app/.env.build", True),

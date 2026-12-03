@@ -1141,7 +1141,7 @@ async def test_image_pushed_is_found(
     # the order is asserted.
     assert [line.timestamp for line in logs] == sorted(line.timestamp for line in logs)
     assert pushed_image.builder.dockerfile().endswith(
-        "COPY --from=ghcr.io/blaxel-ai/sandbox:latest /sandbox-api "
+        "COPY --from=docker.io/baseten/sandbox:main /sandbox-api "
         "/usr/local/bin/sandbox-api\n"
         'ENTRYPOINT ["/usr/local/bin/sandbox-api"]\n'
     )

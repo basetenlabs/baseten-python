@@ -11,7 +11,7 @@ from baseten.sandbox import ImageBuilder
 from baseten.sandbox._zip import ZipEntry
 
 _INJECTED = [
-    "COPY --from=ghcr.io/blaxel-ai/sandbox:latest /sandbox-api /usr/local/bin/sandbox-api",
+    "COPY --from=docker.io/baseten/sandbox:main /sandbox-api /usr/local/bin/sandbox-api",
     'ENTRYPOINT ["/usr/local/bin/sandbox-api"]',
 ]
 
@@ -148,6 +148,10 @@ def test_skips_copying_the_sandbox_api_when_already_brought_in() -> None:
         not in _base()
         .run_commands("curl -o /usr/local/bin/sandbox-api https://x")
         .dockerfile()
+    )
+    assert (
+        _INJECTED[0]
+        not in ImageBuilder.from_registry("docker.io/baseten/sandbox:v1").dockerfile()
     )
     assert (
         _INJECTED[0]

@@ -60,6 +60,7 @@ AsyncImageIgnoreFileProcessor: TypeAlias = Callable[
 # Left out at any depth by default_image_ignore_file.
 _DEFAULT_IGNORED_NAMES = frozenset(
     {
+        ".baseten",
         ".blaxel",
         ".env.build",
         ".docker",
@@ -81,6 +82,7 @@ def default_image_ignore_file(options: ImageIgnoreFileOptions) -> bool:
     Applied when the directory has no ``.dockerignore``. Its result is the same
     as this ``.dockerignore``::
 
+        **/.baseten
         **/.blaxel
         **/.env.build
         **/.docker
