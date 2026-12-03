@@ -206,7 +206,17 @@ class FileSummary(BaseModel):
     ]
 
 
-class GetVolumesSyncsParams(BaseModel):
+class GetTeamsParams(BaseModel):
+    name: Annotated[
+        str | None,
+        Field(
+            description="When set, returns only the team with this exact name, if any.",
+            title="Name",
+        ),
+    ] = None
+
+
+class GetTeamsUsersParams(BaseModel):
     cursor: Annotated[
         str | None,
         Field(
@@ -223,20 +233,13 @@ class GetVolumesSyncsParams(BaseModel):
             title="Limit",
         ),
     ] = 100
-    ref: Annotated[
-        str | None,
-        Field(description="Exact destination reference to match.", title="Ref"),
-    ] = None
-
-
-class GetTeamsParams(BaseModel):
-    name: Annotated[
-        str | None,
+    direct_only: Annotated[
+        bool,
         Field(
-            description="When set, returns only the team with this exact name, if any.",
-            title="Name",
+            description="When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin",
+            title="Direct Only",
         ),
-    ] = None
+    ] = False
 
 
 class GetModelsParams(BaseModel):
@@ -1324,12 +1327,6 @@ class GetSandboxParams(BaseModel):
             min_length=1,
         ),
     ] = None
-    show_secrets: Annotated[
-        bool,
-        Field(
-            description="Reveal environment variable values for workspace administrators. Defaults to false. Callers without the admin role receive masked values even when true."
-        ),
-    ] = False
 
 
 class UpdateSandboxParams(BaseModel):
@@ -2241,6 +2238,13 @@ class VolumeSync(BaseModel):
     destination: Annotated[
         VolumeSyncDestination, Field(description="BDN volume being populated.")
     ]
+    hosting: Annotated[
+        Literal["BASETEN_CLOUD", "SINGLE_TENANT", "SELF_HOSTED"] | str,
+        Field(
+            description="Where the destination volume is stored. The same destination ref under two hostings is two different volumes.",
+            title="VolumeHostingV1",
+        ),
+    ]
     volume_version_id: Annotated[
         str | None,
         Field(
@@ -2973,9 +2977,9 @@ class DeleteVolumeTagResponse(BaseModel):
 
 class CreateTokenRequest(BaseModel):
     scopes: Annotated[
-        list[Literal["sandboxes"] | str],
+        list[Literal["sandboxes", "drives"] | str],
         Field(
-            description="What the token should grant access to. Only `sandboxes` is supported today; the token then authenticates against the sandbox API.",
+            description="What the token should grant access to: `sandboxes`, `drives`, or both.",
             examples=[["sandboxes"]],
             min_length=1,
             title="Scopes",
@@ -3091,6 +3095,12 @@ class UpdateEnvironmentGroupRequest(BaseModel):
 class Team(BaseModel):
     id: Annotated[str, Field(description="Unique identifier of the team", title="Id")]
     name: Annotated[str, Field(description="Name of the team", title="Name")]
+    icon: Annotated[
+        str | None,
+        Field(
+            description="Emoji icon of the team, if any", examples=["🚀"], title="Icon"
+        ),
+    ] = None
     default: Annotated[
         bool,
         Field(
@@ -3109,6 +3119,188 @@ class Team(BaseModel):
 
 class Teams(BaseModel):
     teams: Annotated[list[Team], Field(description="A list of teams", title="Teams")]
+
+
+class Icon(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="Emoji icon of the team, up to 10 characters",
+            examples=["🚀"],
+            max_length=10,
+            min_length=1,
+            title="Icon",
+        ),
+    ] = None
+
+
+class CreateTeamRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[
+        str,
+        Field(
+            description="Name of the team, unique among the organization's teams",
+            examples=["ml-platform"],
+            max_length=255,
+            min_length=1,
+            title="Name",
+        ),
+    ]
+    icon: Annotated[
+        Icon | None,
+        Field(
+            description="Emoji icon of the team, up to 10 characters",
+            examples=["🚀"],
+            title="Icon",
+        ),
+    ] = None
+
+
+class TeamTombstone(BaseModel):
+    id: Annotated[
+        str, Field(description="Unique identifier of the deleted team", title="Id")
+    ]
+    name: Annotated[str, Field(description="Name of the deleted team", title="Name")]
+
+
+class Name4(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="Name of the team, unique among the organization's teams",
+            examples=["ml-platform"],
+            max_length=255,
+            min_length=1,
+            title="Name",
+        ),
+    ] = None
+
+
+class Icon1(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="Emoji icon of the team, up to 10 characters; null clears it",
+            examples=["🚀"],
+            max_length=10,
+            min_length=1,
+            title="Icon",
+        ),
+    ] = None
+
+
+class UpdateTeamRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[
+        Name4 | None,
+        Field(
+            description="Name of the team, unique among the organization's teams",
+            examples=["ml-platform"],
+            title="Name",
+        ),
+    ] = None
+    icon: Annotated[
+        Icon1 | None,
+        Field(
+            description="Emoji icon of the team, up to 10 characters; null clears it",
+            examples=["🚀"],
+            title="Icon",
+        ),
+    ] = None
+
+
+class TeamUser(BaseModel):
+    team_id: Annotated[
+        str, Field(description="Unique identifier of the team", title="Team Id")
+    ]
+    team_name: Annotated[str, Field(description="Name of the team", title="Team Name")]
+    user_id: Annotated[
+        str, Field(description="Unique identifier of the user", title="User Id")
+    ]
+    user_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the user, or their email address when they have no name",
+            title="User Name",
+        ),
+    ]
+    user_email: Annotated[
+        str | None, Field(description="Email address of the user", title="User Email")
+    ]
+    direct_team_role: Annotated[
+        Literal["TEAM_VIEWER", "TEAM_MEMBER", "TEAM_ADMIN"] | str | None,
+        Field(
+            description="Team role given to the user on this team; null when their access comes only from a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available."
+        ),
+    ]
+    effective_team_role: Annotated[
+        Literal["TEAM_VIEWER", "TEAM_MEMBER", "TEAM_ADMIN", "ADMIN"] | str,
+        Field(
+            description="Team role that applies: the strongest of the direct team role and the user's directory groups' team roles on this team, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available.",
+            title="TeamEffectiveRoleV1",
+        ),
+    ]
+
+
+class TeamUsers(BaseModel):
+    items: Annotated[
+        list[TeamUser], Field(description="Items in this page.", title="Items")
+    ]
+    pagination: Annotated[
+        PaginationResponse, Field(description="Pagination metadata for the page.")
+    ]
+
+
+class CreateTeamUserRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    user_id: Annotated[
+        str,
+        Field(
+            description="ID of the user to add, from `GET /v1/users`",
+            examples=["4kq2v9p"],
+            title="User Id",
+        ),
+    ]
+    team_role: Annotated[
+        Literal["TEAM_VIEWER", "TEAM_MEMBER", "TEAM_ADMIN"] | str,
+        Field(description="Team role to give the user", title="TeamRoleV1"),
+    ]
+
+
+class TeamUserTombstone(BaseModel):
+    team_id: Annotated[
+        str, Field(description="Unique identifier of the team", title="Team Id")
+    ]
+    team_name: Annotated[str, Field(description="Name of the team", title="Team Name")]
+    user_id: Annotated[
+        str, Field(description="Unique identifier of the user", title="User Id")
+    ]
+    user_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the user, or their email address when they have no name",
+            title="User Name",
+        ),
+    ]
+    user_email: Annotated[
+        str | None, Field(description="Email address of the user", title="User Email")
+    ]
+
+
+class UpdateTeamUserRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    team_role: Annotated[
+        Literal["TEAM_VIEWER", "TEAM_MEMBER", "TEAM_ADMIN"] | str,
+        Field(description="Team role to give the user", title="TeamRoleV1"),
+    ]
 
 
 class Region(BaseModel):
@@ -3904,6 +4096,13 @@ class AuditLogEventCustomRoleCreated(BaseModel):
             title="Team Id",
         ),
     ] = None
+    team_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the team in `team_id`. Null when `team_id` is null.",
+            title="Team Name",
+        ),
+    ] = None
     description: Annotated[
         str | None,
         Field(
@@ -4372,6 +4571,7 @@ class AuditLogEventRoleAssignmentDeleted(BaseModel):
     event_type: Annotated[Literal["ROLE_ASSIGNMENT_DELETED"], Field(title="Event Type")]
     role_assignment_id: Annotated[str, Field(title="Role Assignment Id")]
     role_id: Annotated[str, Field(title="Role Id")]
+    role_name: Annotated[str | None, Field(title="Role Name")] = None
     subject_type: Annotated[
         str,
         Field(
@@ -4382,11 +4582,25 @@ class AuditLogEventRoleAssignmentDeleted(BaseModel):
     subject_id: Annotated[
         str, Field(description="ID of the user or directory group.", title="Subject Id")
     ]
+    subject_name: Annotated[
+        str | None,
+        Field(
+            description="Email of the user, or name of the service account or directory group, when the role was removed.",
+            title="Subject Name",
+        ),
+    ] = None
     team_id: Annotated[
         str | None,
         Field(
             description="The team the role applied in. Null for organization roles.",
             title="Team Id",
+        ),
+    ] = None
+    team_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the team in `team_id`. Null when `team_id` is null.",
+            title="Team Name",
         ),
     ] = None
 
@@ -4476,18 +4690,58 @@ class AuditLogEventSshCertificateSigned(BaseModel):
     expires_at: Annotated[str, Field(title="Expires At")]
 
 
+class AuditLogEventTeamCreated(BaseModel):
+    event_type: Annotated[Literal["TEAM_CREATED"], Field(title="Event Type")]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[str, Field(title="Team Name")]
+
+
+class AuditLogEventTeamDeleted(BaseModel):
+    event_type: Annotated[Literal["TEAM_DELETED"], Field(title="Event Type")]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[str, Field(title="Team Name")]
+
+
+class AuditLogEventTeamUpdated(BaseModel):
+    event_type: Annotated[Literal["TEAM_UPDATED"], Field(title="Event Type")]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[
+        str, Field(description="The team's name after the update.", title="Team Name")
+    ]
+    changes: Annotated[
+        dict[str, AuditFieldChange],
+        Field(
+            description="The fields the update changed, keyed by field name.",
+            title="Changes",
+        ),
+    ]
+
+
 class AuditLogEventTelemetryExportCreated(BaseModel):
     telemetry_export_configuration_id: Annotated[
         str, Field(title="Telemetry Export Configuration Id")
     ]
+    export_type: Annotated[
+        Literal["logs", "metrics"] | str | None, Field(title="Export Type")
+    ]
     event_type: Annotated[
         Literal["TELEMETRY_EXPORT_CREATED"], Field(title="Event Type")
+    ]
+    enroll_existing_deployments: Annotated[
+        bool,
+        Field(
+            description="Whether this save asked to enroll the organization's existing deployments in metrics export. Enrollment runs in the background after the save.",
+            title="Enroll Existing Deployments",
+        ),
     ]
 
 
 class AuditLogEventTelemetryExportDeleted(BaseModel):
     telemetry_export_configuration_id: Annotated[
         str, Field(title="Telemetry Export Configuration Id")
+    ]
+    export_type: Annotated[
+        Literal["logs", "metrics"] | str | None, Field(title="Export Type")
     ]
     event_type: Annotated[
         Literal["TELEMETRY_EXPORT_DELETED"], Field(title="Event Type")
@@ -4497,6 +4751,9 @@ class AuditLogEventTelemetryExportDeleted(BaseModel):
 class AuditLogEventTelemetryExportUpdated(BaseModel):
     telemetry_export_configuration_id: Annotated[
         str, Field(title="Telemetry Export Configuration Id")
+    ]
+    export_type: Annotated[
+        Literal["logs", "metrics"] | str | None, Field(title="Export Type")
     ]
     event_type: Annotated[
         Literal["TELEMETRY_EXPORT_UPDATED"], Field(title="Event Type")
@@ -4568,6 +4825,17 @@ class AuditLogEventUserJoinedOrganization(BaseModel):
     ]
     new_user_email: Annotated[str, Field(title="New User Email")]
     user_id: Annotated[str, Field(title="User Id")]
+
+
+class AuditLogEventUserRemovedFromTeam(BaseModel):
+    event_type: Annotated[Literal["USER_REMOVED_FROM_TEAM"], Field(title="Event Type")]
+    user_id: Annotated[str, Field(title="User Id")]
+    user_email: Annotated[str, Field(title="User Email")]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[str, Field(title="Team Name")]
+    role_name: Annotated[
+        str, Field(description="The team role the user held.", title="Role Name")
+    ]
 
 
 class AuditLogEventUserRemoved(BaseModel):
@@ -4852,7 +5120,7 @@ class ModelTombstone(BaseModel):
     ]
 
 
-class Name4(RootModel[str]):
+class Name5(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -4870,7 +5138,7 @@ class UpdateModelRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name4 | None,
+        Name5 | None,
         Field(
             description="New name for the model, unique within its team. Renaming does not change the model ID, endpoints, or deployments. Pushes that still use the old model_name create another model or target a model that now uses that name, so update config.yaml after renaming.",
             examples=["my-model"],
@@ -4891,7 +5159,7 @@ class DeploymentTombstone(BaseModel):
     ]
 
 
-class Name5(RootModel[str]):
+class Name6(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -4909,7 +5177,7 @@ class UpdateDeploymentRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name5 | None,
+        Name6 | None,
         Field(
             description="New name for the deployment, unique among the model's deployments. Only alphanumeric characters, hyphens, underscores, and periods are allowed.",
             examples=["my-deployment"],
@@ -7510,7 +7778,7 @@ class LoopsSampler(BaseModel):
     ] = None
 
 
-class Name6(RootModel[str]):
+class Name7(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -7546,7 +7814,7 @@ class CreateLoopsRunRequest(BaseModel):
         Field(description="Base model ID (e.g. 'Qwen/Qwen3-8B').", title="Base Model"),
     ]
     name: Annotated[
-        Name6 | None,
+        Name7 | None,
         Field(
             description="Optional display name for the run. Defaults to the base model name when omitted.",
             title="Name",
@@ -7684,7 +7952,7 @@ class CreateLoopsTrainerRequest(BaseModel):
         Field(description="Base model ID (e.g. 'Qwen/Qwen3-8B').", title="Base Model"),
     ]
     name: Annotated[
-        Name6 | None,
+        Name7 | None,
         Field(
             description="Optional display name for the run. Defaults to the base model name when omitted.",
             title="Name",
@@ -9777,7 +10045,6 @@ class AccessResource(BaseModel):
             "SANDBOX",
             "SECRET",
             "SERVICE_ACCOUNT",
-            "TRAINING_JOB",
             "TRAINING_LOOP",
             "TRAINING_PROJECT",
             "VOLUME",
@@ -10028,11 +10295,11 @@ class CreateServiceAccountRequest(BaseModel):
         ),
     ] = None
     preset_permissions: Annotated[
-        ServiceAccountPresetPermissionsRequest,
+        ServiceAccountPresetPermissionsRequest | None,
         Field(
-            description="What the service account may do. Can be changed later. Temporary; may be removed once fine-grained access control is available."
+            description="What the service account may do. Can be changed later. Omit to give the account access through role assignments instead, where custom roles are enabled; its preset then can't be set later. Temporary; may be removed once fine-grained access control is available."
         ),
-    ]
+    ] = None
 
 
 class DeletedServiceAccount(BaseModel):
@@ -10042,7 +10309,7 @@ class DeletedServiceAccount(BaseModel):
     deleted: Annotated[bool, Field(description="Always true", title="Deleted")]
 
 
-class Name8(RootModel[str]):
+class Name9(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -10070,7 +10337,7 @@ class UpdateServiceAccountRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name8 | None,
+        Name9 | None,
         Field(description="Name, unique in the organization", title="Name"),
     ] = None
     description: Annotated[
@@ -10090,7 +10357,7 @@ class UpdateServiceAccountRequest(BaseModel):
     preset_permissions: Annotated[
         ServiceAccountPresetPermissionsRequest | None,
         Field(
-            description="Replaces the account's access as a whole. Temporary; may be removed once fine-grained access control is available."
+            description="Replaces the account's access as a whole. Refused for an account whose access comes from its role assignments. Temporary; may be removed once fine-grained access control is available."
         ),
     ] = None
 
@@ -10256,7 +10523,7 @@ class RequestIdentityProviderJwks(BaseModel):
     ] = None
 
 
-class Name9(RootModel[str]):
+class Name10(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -10372,7 +10639,7 @@ class UpdateCustomIdentityProviderConfig(BaseModel):
     ]
 
 
-class Name10(RootModel[str]):
+class Name11(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -10400,7 +10667,7 @@ class UpdateIdentityProviderRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name10 | None,
+        Name11 | None,
         Field(description="Name, unique in the organization", title="Name"),
     ] = None
     description: Annotated[
@@ -10631,7 +10898,7 @@ class UpdateAccessTrustRuleRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name10 | None,
+        Name11 | None,
         Field(description="Name, unique in the organization", title="Name"),
     ] = None
     description: Annotated[
@@ -10698,7 +10965,6 @@ class AccessPermissionCategory(BaseModel):
                 "SANDBOX",
                 "SECRET",
                 "SERVICE_ACCOUNT",
-                "TRAINING_JOB",
                 "TRAINING_LOOP",
                 "TRAINING_PROJECT",
                 "VOLUME",
@@ -10879,7 +11145,7 @@ class AccessRoleTombstone(BaseModel):
     ]
 
 
-class Name12(RootModel[str]):
+class Name13(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -10893,7 +11159,7 @@ class Name12(RootModel[str]):
 
 class UpdateAccessRoleRequest(BaseModel):
     name: Annotated[
-        Name12 | None, Field(description="New name of the role", title="Name")
+        Name13 | None, Field(description="New name of the role", title="Name")
     ] = None
     description: Annotated[
         str | None,
@@ -10947,7 +11213,6 @@ class AccessResourceRequest(BaseModel):
             "SANDBOX",
             "SECRET",
             "SERVICE_ACCOUNT",
-            "TRAINING_JOB",
             "TRAINING_LOOP",
             "TRAINING_PROJECT",
             "VOLUME",
@@ -12510,7 +12775,7 @@ class GridMachineUsersResponse(BaseModel):
     ]
 
 
-class Name13(RootModel[str]):
+class Name14(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -12528,7 +12793,7 @@ class CreateGridMachineUserAPIKeyRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name13 | None,
+        Name14 | None,
         Field(
             description="Name of the API key: lowercase letters, numbers, and hyphens, at most 255 characters, and unique among the machine user's active keys. Defaults to a name derived from the machine user's.",
             examples=["production"],
@@ -12632,7 +12897,7 @@ class GridMachineUserTombstone(BaseModel):
     ]
 
 
-class Name14(RootModel[str]):
+class Name15(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -12649,7 +12914,7 @@ class UpdateGridMachineUserRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name14 | None,
+        Name15 | None,
         Field(
             description="Name of the machine user, unique within its team. At most 255 characters. Omit to keep it.",
             title="Name",
@@ -12915,7 +13180,7 @@ class EffectiveRateLimit(BaseModel):
     ]
 
 
-class Name15(RootModel[str]):
+class Name16(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -12929,7 +13194,7 @@ class Name15(RootModel[str]):
 
 class GroupMetadata(BaseModel):
     name: Annotated[
-        Name15 | None,
+        Name16 | None,
         Field(
             description="Optional display name for the group.",
             examples=["Acme prod"],
@@ -13033,7 +13298,7 @@ class CreateGroupHierarchy(BaseModel):
 
 class UpdateGroupMetadata(BaseModel):
     name: Annotated[
-        Name15 | None,
+        Name16 | None,
         Field(
             description="Optional display name for the group.",
             examples=["Acme prod"],
@@ -13283,7 +13548,7 @@ class SandboxFilesystem(BaseModel):
     max_memory_usage: Annotated[
         str | int | None,
         Field(
-            description='Maximum memory the filesystem can use, as a percentage of the sandbox memory (e.g. "80%"), a size (e.g. "2Gi") or a number of Mi (e.g. 2048). Defaults to 50%.',
+            description='Maximum memory the filesystem can use, as a percentage of the sandbox memory (e.g. "80%"), a size (e.g. "2Gi") or a number of Mi (e.g. 2048). Defaults to 80%.',
             examples=["80%"],
         ),
     ] = None
@@ -13445,7 +13710,7 @@ class PushSandboxImageResponse(BaseModel):
     upload_headers: Annotated[
         dict[str, str] | None,
         Field(
-            description="Headers the source archive upload must send, in addition to Content-Type, with exactly these names and values. Present only with upload_url, when memory or volume was set. upload_url is signed for these headers, so storage rejects an upload that omits or changes them. Treat names and values as opaque."
+            description="Headers the source archive upload must send, in addition to Content-Type, with exactly these names and values. Always present with upload_url. upload_url is signed for these headers, so storage rejects an upload that omits or changes them. Treat names and values as opaque."
         ),
     ] = None
     image: Annotated[
@@ -13495,9 +13760,7 @@ class CleanupSandboxImagesResponse(BaseModel):
         str,
         Field(
             description="Human-readable cleanup result.",
-            examples=[
-                "Removed 3 unused image versions. Image versions used by active sandboxes were retained."
-            ],
+            examples=["Successfully deleted 3 unused image(s)"],
         ),
     ]
     remaining: Annotated[
@@ -13969,6 +14232,35 @@ class GetVolumesNamespacesParams(BaseModel):
     ] = 100
 
 
+class GetVolumesSyncsParams(BaseModel):
+    hosting: Annotated[
+        Literal["BASETEN_CLOUD", "SINGLE_TENANT", "SELF_HOSTED"] | str | None,
+        Field(
+            description="Hosting to match; every hosting you can reach when omitted."
+        ),
+    ] = None
+    cursor: Annotated[
+        str | None,
+        Field(
+            description="Opaque cursor returned by a previous page. Omit to fetch the first page.",
+            title="Cursor",
+        ),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(
+            description="Maximum number of items to return.",
+            ge=1,
+            le=1000,
+            title="Limit",
+        ),
+    ] = 100
+    ref: Annotated[
+        str | None,
+        Field(description="Exact destination reference to match.", title="Ref"),
+    ] = None
+
+
 class GetVolumesVolumeNameParams(BaseModel):
     hosting: Annotated[
         Literal["BASETEN_CLOUD", "SINGLE_TENANT", "SELF_HOSTED"] | str | None,
@@ -14053,6 +14345,7 @@ class GetAuditLogsParams(BaseModel):
                 "GRID",
                 "WEBHOOK_SIGNING_SECRETS",
                 "USER_MANAGEMENT",
+                "TEAM_MANAGEMENT",
                 "DIRECTORY_GROUP_MANAGEMENT",
                 "SSH",
                 "TELEMETRY_EXPORT",
@@ -14168,6 +14461,7 @@ class GetModelsAuditLogsParams(BaseModel):
                 "GRID",
                 "WEBHOOK_SIGNING_SECRETS",
                 "USER_MANAGEMENT",
+                "TEAM_MANAGEMENT",
                 "DIRECTORY_GROUP_MANAGEMENT",
                 "SSH",
                 "TELEMETRY_EXPORT",
@@ -14723,6 +15017,7 @@ class GetChainsAuditLogsParams(BaseModel):
                 "GRID",
                 "WEBHOOK_SIGNING_SECRETS",
                 "USER_MANAGEMENT",
+                "TEAM_MANAGEMENT",
                 "DIRECTORY_GROUP_MANAGEMENT",
                 "SSH",
                 "TELEMETRY_EXPORT",
@@ -16040,7 +16335,12 @@ class AuditLogEventServiceAccountCreated(BaseModel):
             title="Owner Team Id",
         ),
     ] = None
-    preset_permissions: AuditLogEventServiceAccountPresetPermissions
+    preset_permissions: Annotated[
+        AuditLogEventServiceAccountPresetPermissions | None,
+        Field(
+            description="Null when the account's access comes from its role assignments."
+        ),
+    ] = None
 
 
 class Deployment(BaseModel):
@@ -18607,11 +18907,11 @@ class ServiceAccount(BaseModel):
         ),
     ] = None
     preset_permissions: Annotated[
-        ServiceAccountPresetPermissions,
+        ServiceAccountPresetPermissions | None,
         Field(
-            description="What the service account may do. Temporary; may be removed once fine-grained access control is available."
+            description="What the service account may do. Null when its access comes from its role assignments instead. Temporary; may be removed once fine-grained access control is available."
         ),
-    ]
+    ] = None
     disabled: Annotated[
         bool,
         Field(
@@ -18721,7 +19021,7 @@ class CreateIdentityProviderRequest(BaseModel):
         extra="forbid",
     )
     name: Annotated[
-        Name9 | None,
+        Name10 | None,
         Field(
             description="Name, unique in the organization. Required for a custom provider. A predefined provider defaults to its display name, so pass one when adding a second issuer of the same provider.",
             title="Name",
@@ -18976,7 +19276,7 @@ class GridRouteMetadata(BaseModel):
     api_formats: Annotated[
         list[Literal["messages", "responses", "chat_completions", "gemini"] | str],
         Field(
-            description="API formats the route supports, most preferred first: `chat_completions`, `messages`, `responses` for a BASETEN_MODEL_API target and `messages`, `responses`, `chat_completions`, `gemini` for any other target, keeping only the formats the route supports. Never empty.",
+            description="API formats the route supports, most preferred first: `messages`, `responses`, `chat_completions`, `gemini`, keeping only the formats the route supports. Never empty.",
             min_length=1,
             title="Api Formats",
         ),
@@ -19745,11 +20045,25 @@ class AuditLogEventRoleAssignmentCreated(BaseModel):
     subject_id: Annotated[
         str, Field(description="ID of the user or directory group.", title="Subject Id")
     ]
+    subject_name: Annotated[
+        str | None,
+        Field(
+            description="Email of the user, or name of the service account or directory group, when the role was assigned.",
+            title="Subject Name",
+        ),
+    ] = None
     team_id: Annotated[
         str | None,
         Field(
             description="The team the role applies in. Null for organization roles.",
             title="Team Id",
+        ),
+    ] = None
+    team_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the team in `team_id`. Null when `team_id` is null.",
+            title="Team Name",
         ),
     ] = None
     resource_sets: Annotated[
@@ -20912,7 +21226,11 @@ class AuditLogEntry(BaseModel):
             "WEBHOOK_SIGNING_SECRET_DELETED",
             "USER_ROLE_UPDATED",
             "USER_TEAM_ROLE_UPDATED",
+            "USER_REMOVED_FROM_TEAM",
             "USER_REMOVED",
+            "TEAM_CREATED",
+            "TEAM_UPDATED",
+            "TEAM_DELETED",
             "DIRECTORY_GROUP_ROLE_UPDATED",
             "REQUIRE_GROUP_BASED_ADMINS_ENABLED",
             "ENVIRONMENT_CREATED",
@@ -21000,7 +21318,11 @@ class AuditLogEntry(BaseModel):
             | AuditLogEventWebhookSigningSecretDeleted
             | AuditLogEventUserRoleUpdated
             | AuditLogEventUserTeamRoleUpdated
+            | AuditLogEventUserRemovedFromTeam
             | AuditLogEventUserRemoved
+            | AuditLogEventTeamCreated
+            | AuditLogEventTeamUpdated
+            | AuditLogEventTeamDeleted
             | AuditLogEventDirectoryGroupRoleUpdated
             | AuditLogEventRequireGroupBasedAdminsEnabled
             | AuditLogEventEnvironmentCreated

@@ -132,11 +132,11 @@ class TestDriveClient:
         drives = api.drives()
         drives.get_info(name="shared-data")
         drives.get_info(name="shared-data")
-        # One token, minted with the API key for the sandboxes scope, serves
+        # One token, minted with the API key for the drives scope, serves
         # both requests in place of the API key.
         assert len(api.mints) == 1
         assert api.mints[0].headers["Authorization"] == "Bearer key"
-        assert json.loads(api.mints[0].content) == {"scopes": ["sandboxes"]}
+        assert json.loads(api.mints[0].content) == {"scopes": ["drives"]}
         assert api.authorizations == [
             "Bearer token-1",
             "Bearer token-1",

@@ -79,6 +79,8 @@ from ._models import (
     CreateSandboxVolumeParams,
     CreateSandboxVolumeRequest,
     CreateServiceAccountRequest,
+    CreateTeamRequest,
+    CreateTeamUserRequest,
     CreateTokenRequest,
     CreateTrainingJobRequest,
     CreateTrainingJobResponse,
@@ -206,6 +208,7 @@ from ._models import (
     GetTeamsLoopsSamplersParams,
     GetTeamsModelsParams,
     GetTeamsParams,
+    GetTeamsUsersParams,
     GetTrainingGpuCapacityResponse,
     GetTrainingJobCheckpointFilesResponse,
     GetTrainingJobCheckpointsResponse,
@@ -353,6 +356,10 @@ from ._models import (
     SyncDeploymentPatchesResponse,
     Team,
     Teams,
+    TeamTombstone,
+    TeamUser,
+    TeamUsers,
+    TeamUserTombstone,
     TerminateReplicaResponse,
     Token,
     TokenExchangeRequest,
@@ -396,6 +403,8 @@ from ._models import (
     UpdateSandboxVolumeParams,
     UpdateSandboxVolumeRequest,
     UpdateServiceAccountRequest,
+    UpdateTeamRequest,
+    UpdateTeamUserRequest,
     UpdateTrainingJobRequest,
     UpdateTrainingJobResponse,
     UpsertSecretRequest,
@@ -1097,6 +1106,21 @@ class ApiClient:
             ),
         )
 
+    def delete_teams(self, *, team_id: str) -> TeamTombstone:
+        """Deletes a team"""
+        return self._do_json(
+            TeamTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/teams/{}",
+                path_args=[team_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def delete_teams_secrets(
         self, *, team_id: str, secret_name: str
     ) -> SecretTombstone:
@@ -1107,6 +1131,21 @@ class ApiClient:
                 method="DELETE",
                 path_fmt="/v1/teams/{}/secrets/{}",
                 path_args=[team_id, secret_name],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def delete_teams_users(self, *, team_id: str, user_id: str) -> TeamUserTombstone:
+        """Removes a user from a team"""
+        return self._do_json(
+            TeamUserTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/teams/{}/users/{}",
+                path_args=[team_id, user_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -3255,6 +3294,38 @@ class ApiClient:
             ),
         )
 
+    def get_teams_users(
+        self, *, team_id: str, params: GetTeamsUsersParams | None = None
+    ) -> TeamUsers:
+        """Lists a team's users"""
+        return self._do_json(
+            TeamUsers,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/teams/{}/users",
+                path_args=[team_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_teams_users_user_id(self, *, team_id: str, user_id: str) -> TeamUser:
+        """Gets a user on a team"""
+        return self._do_json(
+            TeamUser,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/teams/{}/users/{}",
+                path_args=[team_id, user_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_training_capacity(self) -> GetTrainingGpuCapacityResponse:
         """Gets training GPU capacity"""
         return self._do_json(
@@ -4265,6 +4336,21 @@ class ApiClient:
             ),
         )
 
+    def patch_teams(self, *, team_id: str, request: UpdateTeamRequest) -> Team:
+        """Updates a team"""
+        return self._do_json(
+            Team,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/teams/{}",
+                path_args=[team_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def patch_teams_environment_groups(
         self, *, team_id: str, env_name: str, request: UpdateEnvironmentGroupRequest
     ) -> EnvironmentGroup:
@@ -4275,6 +4361,23 @@ class ApiClient:
                 method="PATCH",
                 path_fmt="/v1/teams/{}/environment_groups/{}",
                 path_args=[team_id, env_name],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def patch_teams_users(
+        self, *, team_id: str, user_id: str, request: UpdateTeamUserRequest
+    ) -> TeamUser:
+        """Changes a user's team role"""
+        return self._do_json(
+            TeamUser,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/teams/{}/users/{}",
+                path_args=[team_id, user_id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -5474,6 +5577,21 @@ class ApiClient:
             ),
         )
 
+    def post_teams(self, *, request: CreateTeamRequest) -> Team:
+        """Creates a team"""
+        return self._do_json(
+            Team,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/teams",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def post_teams_api_keys(
         self, *, team_id: str, request: CreateAPIKeyRequest
     ) -> APIKey:
@@ -5625,8 +5743,25 @@ class ApiClient:
             ),
         )
 
+    def post_teams_users(
+        self, *, team_id: str, request: CreateTeamUserRequest
+    ) -> TeamUser:
+        """Adds a user to a team"""
+        return self._do_json(
+            TeamUser,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/teams/{}/users",
+                path_args=[team_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def post_token(self, *, request: CreateTokenRequest) -> Token:
-        """Creates a sandbox access token"""
+        """Creates a sandbox or drive access token"""
         return self._do_json(
             Token,
             _ApiRequest(
@@ -6752,6 +6887,21 @@ class AsyncApiClient:
             ),
         )
 
+    async def delete_teams(self, *, team_id: str) -> TeamTombstone:
+        """Deletes a team"""
+        return await self._do_json(
+            TeamTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/teams/{}",
+                path_args=[team_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def delete_teams_secrets(
         self, *, team_id: str, secret_name: str
     ) -> SecretTombstone:
@@ -6762,6 +6912,23 @@ class AsyncApiClient:
                 method="DELETE",
                 path_fmt="/v1/teams/{}/secrets/{}",
                 path_args=[team_id, secret_name],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def delete_teams_users(
+        self, *, team_id: str, user_id: str
+    ) -> TeamUserTombstone:
+        """Removes a user from a team"""
+        return await self._do_json(
+            TeamUserTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/teams/{}/users/{}",
+                path_args=[team_id, user_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -8916,6 +9083,38 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_teams_users(
+        self, *, team_id: str, params: GetTeamsUsersParams | None = None
+    ) -> TeamUsers:
+        """Lists a team's users"""
+        return await self._do_json(
+            TeamUsers,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/teams/{}/users",
+                path_args=[team_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_teams_users_user_id(self, *, team_id: str, user_id: str) -> TeamUser:
+        """Gets a user on a team"""
+        return await self._do_json(
+            TeamUser,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/teams/{}/users/{}",
+                path_args=[team_id, user_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_training_capacity(self) -> GetTrainingGpuCapacityResponse:
         """Gets training GPU capacity"""
         return await self._do_json(
@@ -9930,6 +10129,21 @@ class AsyncApiClient:
             ),
         )
 
+    async def patch_teams(self, *, team_id: str, request: UpdateTeamRequest) -> Team:
+        """Updates a team"""
+        return await self._do_json(
+            Team,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/teams/{}",
+                path_args=[team_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def patch_teams_environment_groups(
         self, *, team_id: str, env_name: str, request: UpdateEnvironmentGroupRequest
     ) -> EnvironmentGroup:
@@ -9940,6 +10154,23 @@ class AsyncApiClient:
                 method="PATCH",
                 path_fmt="/v1/teams/{}/environment_groups/{}",
                 path_args=[team_id, env_name],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def patch_teams_users(
+        self, *, team_id: str, user_id: str, request: UpdateTeamUserRequest
+    ) -> TeamUser:
+        """Changes a user's team role"""
+        return await self._do_json(
+            TeamUser,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/teams/{}/users/{}",
+                path_args=[team_id, user_id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -11149,6 +11380,21 @@ class AsyncApiClient:
             ),
         )
 
+    async def post_teams(self, *, request: CreateTeamRequest) -> Team:
+        """Creates a team"""
+        return await self._do_json(
+            Team,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/teams",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def post_teams_api_keys(
         self, *, team_id: str, request: CreateAPIKeyRequest
     ) -> APIKey:
@@ -11302,8 +11548,25 @@ class AsyncApiClient:
             ),
         )
 
+    async def post_teams_users(
+        self, *, team_id: str, request: CreateTeamUserRequest
+    ) -> TeamUser:
+        """Adds a user to a team"""
+        return await self._do_json(
+            TeamUser,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/teams/{}/users",
+                path_args=[team_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def post_token(self, *, request: CreateTokenRequest) -> Token:
-        """Creates a sandbox access token"""
+        """Creates a sandbox or drive access token"""
         return await self._do_json(
             Token,
             _ApiRequest(

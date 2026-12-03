@@ -83,7 +83,7 @@ class DriveClient:
                     mint=lambda: _access_token(
                         mint_api.post_token(
                             request=baseten.client.managementapi.CreateTokenRequest(
-                                scopes=["sandboxes"]
+                                scopes=["drives"]
                             )
                         )
                     ),
@@ -228,7 +228,7 @@ class AsyncDriveClient:
             return _access_token(
                 await mint_api.post_token(
                     request=baseten.client.managementapi.CreateTokenRequest(
-                        scopes=["sandboxes"]
+                        scopes=["drives"]
                     )
                 )
             )
@@ -377,8 +377,6 @@ def _drive_info(drive: baseten.client.managementapi.Drive) -> DriveInfo:
 # The drive routes do not accept API keys directly, so their requests carry a
 # token minted through the management API. This mirrors the token source in
 # the sandbox package; keep the two in sync.
-#
-# TODO: Mint with a drive scope once the token endpoint has one.
 
 # Refresh this long before the token's stated expiry, to allow for clock skew
 # between this machine and the server, and for time spent in flight. Capped at
