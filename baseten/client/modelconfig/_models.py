@@ -143,11 +143,11 @@ class DockerServer(BaseModel):
             title="No Build",
         ),
     ] = None
-    rebuild_free: Annotated[
+    no_build_with_start_script: Annotated[
         bool | None,
         Field(
-            description="Do not install packages or rewrite the image entrypoint. Rejects requirements, requirements_file, system_packages, and build_commands. The base image must already contain them.",
-            title="Rebuild Free",
+            description="Deploy the base image without a build. start_command runs through a start script that uses the image's sh. Rejects requirements, requirements_file, system_packages, and build_commands. Cannot be set together with no_build.",
+            title="No Build With Start Script",
         ),
     ] = None
 
@@ -235,6 +235,14 @@ class GRPCOptions(BaseModel):
     kind: Annotated[Literal["grpc"], Field(title="Kind")] = "grpc"
 
 
+class GpuSnapshot(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    enabled: Annotated[bool, Field(title="Enabled")] = False
+    disable_restore: Annotated[bool, Field(title="Disable Restore")] = False
+
+
 class HTTPOptions(BaseModel):
     kind: Annotated[Literal["http"], Field(title="Kind")] = "http"
 
@@ -271,6 +279,33 @@ class HealthChecks(BaseModel):
             title="Startup Threshold Seconds",
         ),
     ] = None
+
+
+class MetricsEndpoint(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    port: Annotated[
+        int | None,
+        Field(
+            description="The container port that serves metrics. Defaults to the model's serving port.",
+            title="Port",
+        ),
+    ] = None
+    path: Annotated[
+        str | None,
+        Field(
+            description="The URL path that serves metrics, starting with '/'. Defaults to '/metrics'.",
+            title="Path",
+        ),
+    ] = None
+    disable_scraping: Annotated[
+        bool,
+        Field(
+            description="If true, Baseten doesn't scrape this deployment's metrics endpoint, which turns off metrics export and engine metric graphs for it.",
+            title="Disable Scraping",
+        ),
+    ] = False
 
 
 class VolumeFolder(RootModel[str]):
@@ -870,6 +905,10 @@ class Runtime(BaseModel):
         ),
     ] = None
     health_checks: HealthChecks | None = None
+    gpu_snapshot: Annotated[
+        GpuSnapshot | None,
+        Field(description="GPU snapshot settings for this deployment."),
+    ] = None
     oidc: Annotated[
         OIDC | None,
         Field(
@@ -1148,6 +1187,12 @@ class ModelConfig(BaseModel):
         DockerServer | None,
         Field(
             description="Deploy a custom Docker image that has its own HTTP server, without writing a Model class."
+        ),
+    ] = None
+    metrics_endpoint: Annotated[
+        MetricsEndpoint | None,
+        Field(
+            description="Configure the metrics endpoint Baseten scrapes for metrics export."
         ),
     ] = None
     model_cache: Annotated[

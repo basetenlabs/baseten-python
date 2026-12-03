@@ -7,6 +7,7 @@ from typing import Self
 import httpx
 
 import baseten.client.managementapi
+from baseten.client._drive import AsyncDriveClient, DriveClient
 from baseten.client._token_auth import (
     AsyncCredentials,
     AsyncCredentialsAuth,
@@ -134,12 +135,24 @@ class ManagementClient:
                 if close_http_client_on_close is None
                 else close_http_client_on_close
             )
+        self._auth = auth
         self._api = baseten.client.managementapi.ApiClient(self._http_client, auth=auth)
+        self._drives: DriveClient | None = None
 
     @property
     def options(self) -> ManagementClientOptions:
         """Client options."""
         return self._options
+
+    @property
+    def drives(self) -> DriveClient:
+        """Drives, shared storage that sandboxes mount."""
+        # Built once, so its minted token is shared by every drive call.
+        if self._drives is None:
+            self._drives = DriveClient(
+                http_client=self._http_client, management_auth=self._auth
+            )
+        return self._drives
 
     @property
     def http_client(self) -> httpx.Client:
@@ -252,14 +265,26 @@ class AsyncManagementClient:
                 if close_http_client_on_close is None
                 else close_http_client_on_close
             )
+        self._auth = auth
         self._api = baseten.client.managementapi.AsyncApiClient(
             self._http_client, auth=auth
         )
+        self._drives: AsyncDriveClient | None = None
 
     @property
     def options(self) -> ManagementClientOptions:
         """Client options."""
         return self._options
+
+    @property
+    def drives(self) -> AsyncDriveClient:
+        """Drives, shared storage that sandboxes mount."""
+        # Built once, so its minted token is shared by every drive call.
+        if self._drives is None:
+            self._drives = AsyncDriveClient(
+                http_client=self._http_client, management_auth=self._auth
+            )
+        return self._drives
 
     @property
     def http_client(self) -> httpx.AsyncClient:
