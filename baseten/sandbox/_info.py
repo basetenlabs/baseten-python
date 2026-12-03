@@ -157,7 +157,7 @@ class SandboxFileSystemOptions:
     """Maximum memory the filesystem can use.
 
     A percentage of the sandbox's memory such as ``"80%"``, a size such as
-    ``"2Gi"``, or a number of megabytes. The server defaults to 50%.
+    ``"2Gi"``, or a number of megabytes. The server defaults to 80%.
     """
 
 

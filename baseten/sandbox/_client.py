@@ -348,7 +348,7 @@ class SandboxClient:
                 the CPU allocation.
             cpu: Number of vCPUs, from 1 to 32. ``None`` derives the CPU
                 allocation from *memory*.
-            region: Region to run in. ``None`` picks the closest one.
+            region: Region to run in. ``None`` uses the default sandbox region.
             envs: Environment variables, by name.
             labels: Labels, by key.
             external_id: Caller-owned identifier for external lookups.
