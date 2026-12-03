@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import baseten.client.sandboxapi
 from baseten.sandbox._common import AsyncSandboxContext, SandboxContext
+from baseten.sandbox._drives import AsyncSandboxDrives, SandboxDrives
 from baseten.sandbox._fs import AsyncSandboxFileSystem, SandboxFileSystem
 from baseten.sandbox._previews import AsyncSandboxPreviews, SandboxPreviews
 from baseten.sandbox._process import AsyncSandboxProcess, SandboxProcess
@@ -23,6 +24,7 @@ class Sandbox:
         self._process = SandboxProcess(context)
         self._fs = SandboxFileSystem(context, self._process)
         self._previews = SandboxPreviews(context)
+        self._drives = SandboxDrives(context)
 
     @property
     def name(self) -> str:
@@ -54,6 +56,11 @@ class Sandbox:
         return self._previews
 
     @property
+    def drives(self) -> SandboxDrives:
+        """Drives mounted in the sandbox."""
+        return self._drives
+
+    @property
     def raw_api(self) -> baseten.client.sandboxapi.ApiClient:
         """The generated client for this sandbox's execution API, authenticated.
 
@@ -80,6 +87,7 @@ class AsyncSandbox:
         self._process = AsyncSandboxProcess(context)
         self._fs = AsyncSandboxFileSystem(context, self._process)
         self._previews = AsyncSandboxPreviews(context)
+        self._drives = AsyncSandboxDrives(context)
 
     @property
     def name(self) -> str:
@@ -109,6 +117,11 @@ class AsyncSandbox:
         :meth:`AsyncSandboxClient.sandbox_from_url`, which has no name.
         """
         return self._previews
+
+    @property
+    def drives(self) -> AsyncSandboxDrives:
+        """Drives mounted in the sandbox."""
+        return self._drives
 
     @property
     def raw_api(self) -> baseten.client.sandboxapi.AsyncApiClient:

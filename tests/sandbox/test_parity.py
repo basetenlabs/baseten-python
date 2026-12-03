@@ -15,6 +15,7 @@ from baseten.sandbox import (
     AsyncSandbox,
     AsyncSandboxClient,
     AsyncSandboxCreateResult,
+    AsyncSandboxDrives,
     AsyncSandboxFileSystem,
     AsyncSandboxPreviews,
     AsyncSandboxProcess,
@@ -30,6 +31,8 @@ from baseten.sandbox import (
     Sandbox,
     SandboxClient,
     SandboxCreateResult,
+    SandboxDriveMount,
+    SandboxDrives,
     SandboxEnvValue,
     SandboxExpirationPolicyDate,
     SandboxExpirationPolicyIdle,
@@ -70,6 +73,7 @@ _SYNC_IN_ASYNC = {(AsyncSandboxClient, "sandbox_from_url")}
         (SandboxProcess, AsyncSandboxProcess),
         (SandboxFileSystem, AsyncSandboxFileSystem),
         (SandboxPreviews, AsyncSandboxPreviews),
+        (SandboxDrives, AsyncSandboxDrives),
         (ImageClient, AsyncImageClient),
         (VolumeClient, AsyncVolumeClient),
         (SandboxStream, AsyncSandboxStream),
@@ -133,6 +137,17 @@ _PROCESS_REQUEST_RENAMES = {
 _PROCESS_REQUEST_UNSUPPORTED = {
     "callbackUrl": "process exit webhooks not supported yet",
     "callbackSecret": "process exit webhooks not supported yet",
+}
+
+_DRIVE_MOUNT_RENAMES = {
+    "driveName": "drive_name",
+    "drivePath": "drive_path",
+    "mountPath": "mount_path",
+    "readOnly": "read_only",
+}
+_DRIVE_MOUNT_ID_MAPS = {
+    "uidMap": "user ID mapping not supported yet",
+    "gidMap": "group ID mapping not supported yet",
 }
 
 _POLICY_RENAMES = {"value": "after"}
@@ -343,6 +358,18 @@ _PARITY = {
             "team_id": "the client's team",
             "cursor": "paged internally",
         },
+    ),
+    "SandboxDriveMount": _Parity(
+        ours=_dataclass_fields(SandboxDriveMount),
+        generated=baseten.client.sandboxapi.DriveMountInfo,
+        renamed=_DRIVE_MOUNT_RENAMES,
+        generated_only=_DRIVE_MOUNT_ID_MAPS,
+    ),
+    "SandboxDrives.mount": _Parity(
+        ours=_kwargs(SandboxDrives.mount),
+        generated=baseten.client.sandboxapi.DriveMountRequest,
+        renamed={**_DRIVE_MOUNT_RENAMES, "driveName": "name"},
+        generated_only=_DRIVE_MOUNT_ID_MAPS,
     ),
     "SandboxFileSystem.find": _Parity(
         ours=_kwargs(SandboxFileSystem.find) - {"path"},

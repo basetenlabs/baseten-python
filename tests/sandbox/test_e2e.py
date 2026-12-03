@@ -14,7 +14,8 @@ but DOMAIN is missing, the tests error.
 
 Every test shares one sandbox, created once per run and always deleted. Each
 test runs on both the sync and the async client, except the volume tests, which
-split between them and create their own volumes and sandbox. One image is
+split between them and create their own volumes and sandbox, and the drive
+test, which runs on the sync client only and creates its own drive. One image is
 pushed per run, except on Python 3.11, and a sandbox created from it; both are
 always deleted.
 """
@@ -39,6 +40,8 @@ import pydantic
 import pytest
 import pytest_asyncio
 
+from baseten.client import DriveInfo, ManagementClient
+from baseten.client.managementapi import ResponseError
 from baseten.sandbox import (
     AsyncSandbox,
     AsyncSandboxClient,
@@ -1556,6 +1559,62 @@ def _volume_megabytes(sandbox: Sandbox) -> int:
     return int(process.stdout.split()[1])
 
 
+# Covers the drive calls and mounting in the shared sandbox, on the sync client
+# only, since the async drive calls differ only in awaiting.
+def test_drive(shared: _Shared) -> None:
+    _require_env()
+    started = datetime.now(UTC)
+    name = _unique()
+    first_path, second_path = f"/mnt/{name}-a", f"/mnt/{name}-b"
+    print(f"drive {name}")
+    labels = {**_LABELS, "step": "create"}
+    deleted: DriveInfo | None = None
+    with _management_client() as management, _client() as client:
+        drives = management.drives
+        sandbox = client.get(name=shared.name)
+        # The name is known before creating, so even a partial create is
+        # removed.
+        try:
+            created = drives.create(name=name, region=_REGION, labels=labels)
+            assert (created.name, created.region) == (name, _REGION)
+            assert created.created_by
+            assert created.created_at is not None
+            _assert_within_run(started, created.created_at)
+            assert drives.get_info(name=name).labels == labels
+            assert name in [drive.name for drive in drives.list(query=name)]
+            labels = {**_LABELS, "step": "update"}
+            assert drives.update(name=name, labels=labels).labels == labels
+
+            mounted = sandbox.drives.mount(name=name, mount_path=first_path)
+            assert (mounted.drive_name, mounted.mount_path) == (name, first_path)
+            mounts = sandbox.drives.list_mounts()
+            assert any(
+                m.drive_name == name and m.mount_path == first_path for m in mounts
+            )
+            sandbox.fs.write(path=f"{first_path}/persisted.txt", content="persisted")
+            sandbox.drives.unmount(mount_path=first_path)
+
+            # A new mount of the same drive sees what the first one wrote.
+            sandbox.drives.mount(name=name, mount_path=second_path)
+            assert sandbox.fs.read(path=f"{second_path}/persisted.txt") == "persisted"
+            sandbox.drives.unmount(mount_path=second_path)
+
+            deleted = drives.delete(name=name)
+            assert deleted.status == "DELETING"
+        finally:
+            # Cleanup errors are printed rather than raised, so they never hide
+            # the test's own failure.
+            for mount_path in (first_path, second_path):
+                with contextlib.suppress(SandboxError):
+                    sandbox.drives.unmount(mount_path=mount_path)
+            if deleted is None:
+                try:
+                    drives.delete(name=name)
+                except ResponseError as err:
+                    if err.status_code != 404:
+                        print(f"cleanup of drive {name} failed: {err!r}")
+
+
 def test_uses_http2_by_default(shared: _Shared) -> None:
     versions: list[str] = []
     with _client() as client:
@@ -1719,6 +1778,25 @@ def _async_client() -> AsyncSandboxClient:
         base_url_override=f"https://api.{DOMAIN}",
         http_client_override=httpx.AsyncClient(
             transport=_AsyncDebugTransport(http2=True), timeout=_DEBUG_TIMEOUT
+        ),
+        close_http_client_on_close=True,
+    )
+
+
+def _management_client() -> ManagementClient:
+    if not DEBUG:
+        return ManagementClient(
+            api_key=API_KEY, base_url_override=f"https://api.{DOMAIN}"
+        )
+    # An HTTP client given to the management client brings its own base URL
+    # and Authorization.
+    return ManagementClient(
+        api_key=API_KEY,
+        http_client_override=httpx.Client(
+            base_url=f"https://api.{DOMAIN}",
+            headers={"Authorization": f"Bearer {API_KEY}"},
+            transport=_DebugTransport(http2=True),
+            timeout=_DEBUG_TIMEOUT,
         ),
         close_http_client_on_close=True,
     )
