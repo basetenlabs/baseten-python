@@ -80,3 +80,7 @@ testpaths = ["tests"]
 # minutes, dumping every thread's stack. Thread mode works on Windows too.
 timeout = 120
 timeout_method = "thread"
+# Async tests and fixtures share one event loop, so session-scoped async
+# clients, like the e2e tests' shared client, work in every test.
+asyncio_default_test_loop_scope = "session"
+asyncio_default_fixture_loop_scope = "session"
