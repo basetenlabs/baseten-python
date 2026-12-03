@@ -11,7 +11,7 @@ from baseten.sandbox import ImageBuilder
 from baseten.sandbox._zip import ZipEntry
 
 _INJECTED = [
-    "COPY --from=ghcr.io/blaxel-ai/sandbox:latest /sandbox-api /usr/local/bin/sandbox-api",
+    "COPY --from=docker.io/baseten/sandbox:main /sandbox-api /usr/local/bin/sandbox-api",
     'ENTRYPOINT ["/usr/local/bin/sandbox-api"]',
 ]
 
@@ -151,8 +151,27 @@ def test_skips_copying_the_sandbox_api_when_already_brought_in() -> None:
     )
     assert (
         _INJECTED[0]
+        not in ImageBuilder.from_registry("docker.io/baseten/sandbox:v1").dockerfile()
+    )
+    assert (
+        _INJECTED[0]
         not in ImageBuilder.from_registry("ghcr.io/blaxel-ai/sandbox:v1").dockerfile()
     )
+    assert (
+        _INJECTED[0]
+        not in ImageBuilder.from_registry("debian:bookworm-slim")
+        .dockerfile_lines("FROM --platform=linux/amd64 baseten/sandbox:main AS api")
+        .dockerfile()
+    )
+
+
+def test_copies_the_sandbox_api_when_the_image_name_is_only_mentioned() -> None:
+    for builder in (
+        _base().run_commands("mkdir -p /opt/baseten/sandbox"),
+        _base().label({"source": "docker.io/baseten/sandbox:main"}),
+        ImageBuilder.from_registry("example.com/baseten/sandbox-tools:v1"),
+    ):
+        assert _INJECTED[0] in builder.dockerfile()
 
 
 def test_copies_the_sandbox_api_from_the_given_image() -> None:
