@@ -157,6 +157,21 @@ def test_skips_copying_the_sandbox_api_when_already_brought_in() -> None:
         _INJECTED[0]
         not in ImageBuilder.from_registry("ghcr.io/blaxel-ai/sandbox:v1").dockerfile()
     )
+    assert (
+        _INJECTED[0]
+        not in ImageBuilder.from_registry("debian:bookworm-slim")
+        .dockerfile_lines("FROM --platform=linux/amd64 baseten/sandbox:main AS api")
+        .dockerfile()
+    )
+
+
+def test_copies_the_sandbox_api_when_the_image_name_is_only_mentioned() -> None:
+    for builder in (
+        _base().run_commands("mkdir -p /opt/baseten/sandbox"),
+        _base().label({"source": "docker.io/baseten/sandbox:main"}),
+        ImageBuilder.from_registry("example.com/baseten/sandbox-tools:v1"),
+    ):
+        assert _INJECTED[0] in builder.dockerfile()
 
 
 def test_copies_the_sandbox_api_from_the_given_image() -> None:

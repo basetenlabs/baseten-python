@@ -12,6 +12,10 @@ from baseten.sandbox._zip import ZipEntry, run_walk, walk_directory
 
 _DEFAULT_SANDBOX_API_IMAGE = "docker.io/baseten/sandbox:main"
 _SANDBOX_API_PATH = "/usr/local/bin/sandbox-api"
+_SANDBOX_API_BASE_IMAGE = re.compile(
+    r"^\s*FROM\s+(?:--\S+\s+)*(?:\S+/)?(?:baseten|blaxel-ai)/sandbox(?:[:@]\S*)?(?:\s|$)",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 # Names the build itself reads at the root of its context, so a context entry
 # must never take them.
@@ -100,10 +104,7 @@ class ImageBuilder:
         state = self._state
         lines = [f"FROM {state.base_image}", *state.instructions]
         text = "\n".join(lines)
-        if not any(
-            name in text
-            for name in ("sandbox-api", "baseten/sandbox", "blaxel-ai/sandbox")
-        ):
+        if "sandbox-api" not in text and not _SANDBOX_API_BASE_IMAGE.search(text):
             lines.append(
                 f"COPY --from={state.sandbox_api_image} /sandbox-api {_SANDBOX_API_PATH}"
             )
