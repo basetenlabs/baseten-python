@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import os
 import threading
+import weakref
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -98,7 +100,9 @@ class TokenCache:
 
     Safe for use from several threads. Concurrent callers share one mint,
     which runs on the thread of the caller that started it. *mint* must bound
-    its own duration, since every waiting caller waits on it.
+    its own duration, since every waiting caller waits on it. A child forked
+    while another thread is minting mints its own token, and keeps a token
+    minted before the fork.
     """
 
     def __init__(
@@ -117,6 +121,7 @@ class TokenCache:
         # The token last dropped for being due for refresh. Still valid until
         # it expires, so it stands in when the refresh fails.
         self._previous: AccessToken | None = None
+        _live_token_caches.add(self)
 
     def token(self) -> AccessToken:
         """Return the cached token, minting one when none is cached or it is due."""
@@ -202,6 +207,26 @@ class TokenCache:
                 raise
         finally:
             mint.done.set()
+
+    def _start_over_after_fork(self) -> None:
+        # A forked child has only the forking thread: a mint another thread was
+        # running never finishes there, and that thread may have held the lock.
+        self._lock = threading.Lock()
+        current = self._current
+        if current is not None and not current.done.is_set():
+            self._current = None
+
+
+_live_token_caches: weakref.WeakSet[TokenCache] = weakref.WeakSet()
+
+
+def _start_token_caches_over_after_fork() -> None:
+    for cache in list(_live_token_caches):
+        cache._start_over_after_fork()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_start_token_caches_over_after_fork)
 
 
 class AsyncTokenCache:

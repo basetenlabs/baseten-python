@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -58,6 +59,29 @@ def _cache(
     mints = _Mints(clock, lifetime)
     cache = TokenCache(mint=mints.mint, refresh_leeway=refresh_leeway, now=clock)
     return cache, clock, mints
+
+
+def _token_in_child(cache: TokenCache) -> str | None:
+    """The token *cache* gives a forked child, or None if the child waits too long."""
+    read_fd, write_fd = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os.close(read_fd)
+            tokens: list[str] = []
+            asker = threading.Thread(
+                target=lambda: tokens.append(cache.token().token), daemon=True
+            )
+            asker.start()
+            asker.join(timeout=5)
+            os.write(write_fd, tokens[0].encode() if tokens else b"")
+        finally:
+            os._exit(0)
+    os.close(write_fd)
+    with os.fdopen(read_fd) as reader:
+        token = reader.read()
+    os.waitpid(pid, 0)
+    return token or None
 
 
 class TestTokenCache:
@@ -200,6 +224,43 @@ class TestTokenCache:
         mints.failures = 1
         with pytest.raises(RuntimeError):
             cache.token()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+    @pytest.mark.filterwarnings("ignore:This process .* is multi-threaded")
+    def test_child_forked_during_a_mint_mints_its_own(self) -> None:
+        parent = os.getpid()
+        minting = threading.Event()
+        finish = threading.Event()
+
+        def mint() -> AccessToken:
+            if os.getpid() == parent:
+                minting.set()
+                finish.wait(timeout=10)
+                token = "parent-token"
+            else:
+                token = "child-token"
+            return AccessToken(
+                token=token, expires_at=datetime.now(UTC) + timedelta(hours=1)
+            )
+
+        cache = TokenCache(mint=mint, refresh_leeway=timedelta(minutes=5))
+        minter = threading.Thread(target=cache.token)
+        minter.start()
+        try:
+            assert minting.wait(timeout=5)
+            assert _token_in_child(cache) == "child-token"
+        finally:
+            finish.set()
+            minter.join()
+        assert cache.token().token == "parent-token"
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+    @pytest.mark.filterwarnings("ignore:This process .* is multi-threaded")
+    def test_child_keeps_a_token_minted_before_the_fork(self) -> None:
+        cache, _, _ = _cache(timedelta(hours=1), timedelta(minutes=5))
+        assert cache.token().token == "token-1"
+
+        assert _token_in_child(cache) == "token-1"
 
 
 class TestAsyncTokenCache:
