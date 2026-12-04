@@ -210,10 +210,16 @@ class TokenCache:
 
     def _start_over_after_fork(self) -> None:
         # A forked child has only the forking thread: a mint another thread was
-        # running never finishes there, and that thread may have held the lock.
+        # running never finishes there, and another thread may have held a lock,
+        # this cache's or the one a finished mint's event takes in wait().
         self._lock = threading.Lock()
         current = self._current
-        if current is not None and not current.done.is_set():
+        if current is None:
+            return
+        if current.done.is_set():
+            current.done = threading.Event()
+            current.done.set()
+        else:
             self._current = None
 
 

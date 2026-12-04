@@ -63,6 +63,7 @@ def _cache(
 
 def _token_in_child(cache: TokenCache) -> str | None:
     """The token *cache* gives a forked child, or None if the child waits too long."""
+    assert hasattr(os, "fork")
     read_fd, write_fd = os.pipe()
     pid = os.fork()
     if pid == 0:
@@ -259,8 +260,27 @@ class TestTokenCache:
     def test_child_keeps_a_token_minted_before_the_fork(self) -> None:
         cache, _, _ = _cache(timedelta(hours=1), timedelta(minutes=5))
         assert cache.token().token == "token-1"
+        assert cache._current is not None
+        # The lock Event.wait() takes, even on a set event, held by another
+        # thread as fork() runs, as a caller in token() can hold it.
+        event_lock = cache._current.done._cond  # ty: ignore[unresolved-attribute]
+        holding = threading.Event()
+        release = threading.Event()
 
-        assert _token_in_child(cache) == "token-1"
+        def hold() -> None:
+            with event_lock:
+                holding.set()
+                release.wait(timeout=10)
+
+        holder = threading.Thread(target=hold)
+        holder.start()
+        try:
+            assert holding.wait(timeout=5)
+            # token-2 would mean the child minted again.
+            assert _token_in_child(cache) == "token-1"
+        finally:
+            release.set()
+            holder.join()
 
 
 class TestAsyncTokenCache:
