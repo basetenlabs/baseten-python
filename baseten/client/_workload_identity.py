@@ -187,6 +187,10 @@ class WorkloadIdentityCredentials:
     HTTP request has a timeout, of 10 seconds; *identity_token* and reading
     *identity_token_file* have none, so a caller that needs the whole call
     bounded sets its own deadline.
+
+    After a fork, create a new credentials object and a new client in the
+    child process. The child can use the same *trust_rule_id* and
+    *identity_token_file*.
     """
 
     def __init__(
