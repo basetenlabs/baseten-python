@@ -188,9 +188,9 @@ class WorkloadIdentityCredentials:
     *identity_token_file* have none, so a caller that needs the whole call
     bounded sets its own deadline.
 
-    After a fork, create a new credentials object and a new Baseten client in
-    the child process. You can reuse the same trust rule ID and identity token
-    file path.
+    After a fork, create a new credentials object and a new client in the
+    child process. The child can use the same *trust_rule_id* and
+    *identity_token_file*.
     """
 
     def __init__(
