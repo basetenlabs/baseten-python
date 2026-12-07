@@ -148,6 +148,83 @@ def test_inference_model_and_chain_mutually_exclusive() -> None:
         InferenceClient(api_key="test-key", model_id="abc", chain_id="def")
 
 
+_NOT_HOST_LABEL_PARTS = [
+    "x.attacker.example/..",
+    "x.attacker.example?",
+    "x.attacker.example#",
+    "x@attacker.example",
+    "x:443/..",
+    "x.attacker.example\\",
+    "a.b",
+    "abc\n",
+    " abc",
+    "-abc",
+    "abc-",
+]
+
+
+@pytest.mark.parametrize("value", [*_NOT_HOST_LABEL_PARTS, ""])
+@pytest.mark.parametrize("field", ["model_id", "chain_id"])
+def test_inference_rejects_ids_that_could_change_the_host(
+    field: str, value: str
+) -> None:
+    model_id = value if field == "model_id" else None
+    chain_id = value if field == "chain_id" else None
+    with pytest.raises(ValueError, match=f"{field} must contain only"):
+        InferenceClient(api_key="test-key", model_id=model_id, chain_id=chain_id)
+    with pytest.raises(ValueError, match=f"{field} must contain only"):
+        AsyncInferenceClient(api_key="test-key", model_id=model_id, chain_id=chain_id)
+
+
+@pytest.mark.parametrize("value", _NOT_HOST_LABEL_PARTS)
+def test_inference_rejects_environments_that_could_change_the_host(value: str) -> None:
+    with pytest.raises(ValueError, match="environment must contain only"):
+        InferenceClient(api_key="test-key", model_id="abc", environment=value)
+    with pytest.raises(ValueError, match="environment must contain only"):
+        AsyncInferenceClient(api_key="test-key", model_id="abc", environment=value)
+
+
+def test_inference_empty_environment_means_none() -> None:
+    assert (
+        InferenceClient.default_base_url(model_id="abc", environment="")
+        == "https://model-abc.api.baseten.co"
+    )
+
+
+def test_inference_accepts_letters_digits_and_inner_hyphens() -> None:
+    assert (
+        InferenceClient.default_base_url(model_id="Abc123", environment="prod-us-2")
+        == "https://model-Abc123-prod-us-2.api.baseten.co"
+    )
+
+
+def test_inference_rejects_a_host_label_that_is_too_long() -> None:
+    fits = "a" * (63 - len("model-"))
+    assert InferenceClient.default_base_url(model_id=fits) == (
+        f"https://model-{fits}.api.baseten.co"
+    )
+    with pytest.raises(ValueError, match="longer than 63"):
+        InferenceClient.default_base_url(model_id=fits + "a")
+    with pytest.raises(ValueError, match="longer than 63"):
+        InferenceClient.default_base_url(model_id="abc", environment="e" * 54)
+
+
+def test_inference_rejects_ids_that_are_not_strings() -> None:
+    with pytest.raises(TypeError, match="model_id must be a str, not int"):
+        InferenceClient.default_base_url(model_id=123)  # ty: ignore[invalid-argument-type]
+
+
+def test_inference_uses_the_checked_text_of_a_str_subclass() -> None:
+    class Shifty(str):
+        def __format__(self, format_spec: str) -> str:
+            return "x.attacker.example/.."
+
+    assert (
+        InferenceClient.default_base_url(model_id=Shifty("abc"))
+        == "https://model-abc.api.baseten.co"
+    )
+
+
 def test_inference_options_splat() -> None:
     opts = InferenceClientOptions(
         api_key="test-key",

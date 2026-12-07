@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Self
@@ -16,6 +17,27 @@ from baseten.client._token_auth import (
     credentials_origin,
 )
 from baseten.client._user_agent import with_user_agent
+
+# model_id, chain_id and environment are joined into one DNS label of the
+# inference host, so they may hold only what a label may hold. Anything else
+# (".", "/", "?", "#", "@", ":") could move the request, and the credential
+# sent with it, to another host.
+_HOST_LABEL_PART = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")
+_MAX_HOST_LABEL_LENGTH = 63
+
+
+def _check_host_label_part(name: str, value: str) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be a str, not {type(value).__name__}")
+    match = _HOST_LABEL_PART.fullmatch(value)
+    if match is None:
+        raise ValueError(
+            f"{name} must contain only letters, digits and hyphens, "
+            f"and must not start or end with a hyphen: {value!r}"
+        )
+    # The matched text, not value: a str subclass could format as something
+    # other than what was checked.
+    return match.group(0)
 
 
 @dataclass(frozen=True)
@@ -87,14 +109,26 @@ class InferenceClient:
 
         Raises:
             ValueError: If both or neither of *model_id* and *chain_id* are
-                provided.
+                provided, if a value contains anything other than
+                letters, digits and hyphens, or if the values together are
+                too long for a host name.
         """
         if (model_id is None) == (chain_id is None):
             raise ValueError("exactly one of model_id or chain_id must be provided")
-        prefix = f"model-{model_id}" if model_id is not None else f"chain-{chain_id}"
-        if environment is not None:
-            return f"https://{prefix}-{environment}.api.baseten.co"
-        return f"https://{prefix}.api.baseten.co"
+        if model_id is not None:
+            label = f"model-{_check_host_label_part('model_id', model_id)}"
+        else:
+            assert chain_id is not None
+            label = f"chain-{_check_host_label_part('chain_id', chain_id)}"
+        # An empty environment means none, as in the Go client.
+        if environment is not None and environment != "":
+            label += f"-{_check_host_label_part('environment', environment)}"
+        if len(label) > _MAX_HOST_LABEL_LENGTH:
+            raise ValueError(
+                f"host label {label!r} is longer than "
+                f"{_MAX_HOST_LABEL_LENGTH} characters"
+            )
+        return f"https://{label}.api.baseten.co"
 
     def __init__(
         self,
