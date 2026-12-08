@@ -1,20 +1,98 @@
 name: Publish to PyPI
 
+# Publishes the baseten package to PyPI when a GitHub release is published.
+# Release tag vX.Y.Z must equal the version in pyproject.toml. Pip skips
+# pre-release versions (X.Y.ZrcN) unless asked for them.
+#
+# The build job builds the sdist and wheel with no OIDC token. The publish job
+# is the only one with id-token: write, and it runs no repository or
+# dependency code: it uploads the built files with PyPI trusted publishing
+# and PEP 740 attestations, from the pypi environment.
+
 on:
   release:
     types: [published]
 
+permissions: {}
+
+concurrency:
+  group: pypi-publish
+  cancel-in-progress: false
+
 jobs:
-  publish:
+  build:
+    name: Build distributions
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
       contents: read
     steps:
-      - uses: chainguard-actions/actions-checkout@59b7218bfc2eaabc464f1254f6e1dac5bda91d94 # v4.4.0
+      - uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: chainguard-actions/astral-sh-setup-uv@d074662c6bd48040f94d5f5eeae1479d285f0177 # v10.3.3
+        with:
+          enable-cache: false # a release build never restores a cache
+
+      # A sanity check against tagging the wrong commit, not a security
+      # control: this file is read from the tagged commit.
+      - name: Check the release tag is on main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Release $TAG points to a commit that is not on main"
+            exit 1
+          fi
+
+      - name: Check the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="$(uv version --short)"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::pyproject.toml has version $version, but the release tag is $TAG"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - run: uv build
 
+      - name: Check the built files
+        run: |
+          set -euo pipefail
+          ls -l dist
+          test "$(find dist -type f -name 'baseten-*' | wc -l)" -eq 2
+          test -f "dist/baseten-$VERSION.tar.gz"
+          test -f "dist/baseten-$VERSION-py3-none-any.whl"
+
+      - uses: chainguard-actions/actions-upload-artifact@c91615377dcc230c6b156542d25044f9b8d80dd8 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/baseten
+    permissions:
+      id-token: write # PyPI trusted publishing and attestations
+    steps:
+      - uses: chainguard-actions/actions-download-artifact@d0056a87e7a5e15c79b2dc00f9a66d1aaf86907d # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      # PyPI accepts a re-upload of a file it already has with the same
+      # contents and rejects one with different contents, so a rerun after a
+      # partial upload is safe.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
