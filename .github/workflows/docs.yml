@@ -4,10 +4,7 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 # Allow one concurrent deployment, cancelling in-progress runs.
 concurrency:
@@ -15,13 +12,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  # Installs and generates the docs with a read-only token. Only the deploy
+  # job below can write to GitHub Pages.
+  build:
+    name: Build docs
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
     steps:
-      - uses: chainguard-actions/actions-checkout@59b7218bfc2eaabc464f1254f6e1dac5bda91d94 # v4.4.0
+      - uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: chainguard-actions/astral-sh-setup-uv@d074662c6bd48040f94d5f5eeae1479d285f0177 # v10.3.3
 
@@ -30,9 +31,20 @@ jobs:
       - name: Generate docs
         run: uv run poe generate-docs
 
-      - uses: chainguard-actions/actions-upload-pages-artifact@910d554a410bf61031b9fc5b7f6930040f193dc7 # v3.0.1
+      - uses: chainguard-actions/actions-upload-pages-artifact@811cbfd0802bd690fb1034dd93e02521e40e3e7b # v5.0.0
         with:
           path: _site
 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # publish the Pages site
+      id-token: write # deploy-pages proves the deployment came from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
-        uses: chainguard-actions/actions-deploy-pages@f4d5c29b63bb3df1e6eac647993dd0c3fe33651c # v4.0.5
+        uses: chainguard-actions/actions-deploy-pages@678ac247f820a22b0533c8f2fe9d721728098fdf # v5.0.1
