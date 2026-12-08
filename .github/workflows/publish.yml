@@ -15,8 +15,10 @@ on:
 
 permissions: {}
 
+# One group per release: GitHub keeps only one pending run per group, so a
+# shared group could cancel a queued release behind a running one.
 concurrency:
-  group: pypi-publish
+  group: pypi-publish-${{ github.event.release.tag_name }}
   cancel-in-progress: false
 
 jobs:
@@ -66,7 +68,9 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          test "$(find dist -type f -name 'baseten-*' | wc -l)" -eq 2
+          # Every file the artifact upload takes (it skips hidden files such
+          # as the .gitignore uv writes) must be one of these two.
+          test "$(find dist -type f ! -name '.*' | wc -l)" -eq 2
           test -f "dist/baseten-$VERSION.tar.gz"
           test -f "dist/baseten-$VERSION-py3-none-any.whl"
 
@@ -92,7 +96,9 @@ jobs:
           name: dist
           path: dist
 
-      # PyPI accepts a re-upload of a file it already has with the same
-      # contents and rejects one with different contents, so a rerun after a
-      # partial upload is safe.
+      # PyPI answers 200 to a re-upload of a file it already has with the same
+      # contents, and rejects one with different contents. So after a partial
+      # upload, re-run this failed job: it reuses the build artifact and
+      # uploads the missing file. Re-running all jobs rebuilds the files,
+      # which may not be byte-identical, and then fails instead.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
