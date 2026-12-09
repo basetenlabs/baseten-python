@@ -1,10 +1,82 @@
 from __future__ import annotations
 
+import contextlib
 import json
+import threading
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+import pytest
+import pytest_timeout
+
+# How long the cleanups registered with cleanup_on_timeout may take in all
+# before a timed out test's process exits anyway.
+_TIMEOUT_CLEANUP_BUDGET = 60.0
+
+# Cleanups to run if a test times out, by registration. A timeout exits the
+# process at once, skipping fixture teardown and finally blocks.
+_timeout_cleanups: dict[object, Callable[[], object]] = {}
+_timeout_cleanups_lock = threading.Lock()
+
+_timeout_timer_key = pytest.StashKey[threading.Timer]()
+
+
+@contextlib.contextmanager
+def cleanup_on_timeout(cleanup: Callable[[], object]) -> Iterator[None]:
+    """Runs cleanup if a test times out while inside the block."""
+    key = object()
+    with _timeout_cleanups_lock:
+        _timeout_cleanups[key] = cleanup
+    try:
+        yield
+    finally:
+        with _timeout_cleanups_lock:
+            del _timeout_cleanups[key]
+
+
+# Replaces pytest-timeout's timer, which on timeout dumps every thread's stack
+# and exits the process, with one that first runs the cleanups registered with
+# cleanup_on_timeout, most recent first. It works the same on every platform,
+# unlike pytest-timeout's signal method, which needs SIGALRM.
+def pytest_timeout_set_timer(
+    item: pytest.Item, settings: pytest_timeout.Settings
+) -> bool:
+    def timed_out() -> None:
+        # pytest-timeout leaves a test under a debugger running, so its
+        # resources are left too.
+        if settings.disable_debugger_detection or not pytest_timeout.is_debugging():
+            with _timeout_cleanups_lock:
+                cleanups = list(reversed(_timeout_cleanups.values()))
+
+            def run() -> None:
+                for cleanup in cleanups:
+                    cleanup()
+
+            # A cleanup can hang like the test did, so they run on a thread
+            # that is abandoned once the budget is spent. Each handles its own
+            # errors, since one raising ends the rest.
+            runner = threading.Thread(target=run, name="timeout cleanup", daemon=True)
+            runner.start()
+            runner.join(_TIMEOUT_CLEANUP_BUDGET)
+        pytest_timeout.timeout_timer(item, settings)
+
+    timer = threading.Timer(settings.timeout, timed_out)
+    timer.name = f"timeout {item.nodeid}"
+    item.stash[_timeout_timer_key] = timer
+    timer.start()
+    return True
+
+
+def pytest_timeout_cancel_timer(item: pytest.Item) -> bool:
+    # Called with no timer set when a test is skipped during setup.
+    timer = item.stash.get(_timeout_timer_key, None)
+    if timer is not None:
+        timer.cancel()
+        # Waits out a timeout already firing, which ends the process.
+        timer.join()
+    return True
 
 
 @dataclass
