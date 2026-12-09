@@ -1108,14 +1108,14 @@ def pushed_image() -> Iterator[_PushedImage]:
         .add_file("/hello.txt", "hello from the image")
         .run_commands("echo built by RUN > /run.txt")
     )
-    # On a timeout, the sandbox is deleted first, registered last, though the
-    # image's delete may still fail while the sandbox is going.
+    # On a timeout, the sandbox is deleted first, registered last, and waited
+    # on, since the image cannot be deleted while a sandbox uses it.
     with (
         _delete_on_timeout(
             lambda timeout_client: timeout_client.images.delete(name=image_name)
         ),
         _delete_on_timeout(
-            lambda timeout_client: timeout_client.delete(name=sandbox_name)
+            lambda timeout_client: _delete_and_wait(timeout_client, sandbox_name)
         ),
     ):
         try:
@@ -1497,12 +1497,27 @@ def test_volume_mount() -> None:
     print(f"volume {volume_name}, sandbox {sandbox_name}")
     volume_live = sandbox_live = False
     deleted: VolumeInfo | None = None
-    # On a timeout, the sandbox is deleted first, registered last, though the
-    # volume's delete may still fail while the sandbox is going.
+
+    def delete_volume_when_released(timeout_client: SandboxClient) -> None:
+        # Retries until the deleted sandbox has let go of the volume. Raises
+        # TimeoutError rather than failing the test, which a timeout cleanup
+        # could not catch.
+        deadline = time.monotonic() + _VOLUME_WAIT
+        while True:
+            try:
+                timeout_client.volumes.delete(name=volume_name)
+                return
+            except SandboxAPIError as err:
+                if err.status != 409:
+                    raise
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"volume {volume_name} still in use")
+            time.sleep(_VOLUME_POLL)
+
+    # On a timeout, the sandbox is deleted first, registered last, and the
+    # volume once the sandbox has let go of it.
     with (
-        _delete_on_timeout(
-            lambda timeout_client: timeout_client.volumes.delete(name=volume_name)
-        ),
+        _delete_on_timeout(delete_volume_when_released),
         _delete_on_timeout(
             lambda timeout_client: timeout_client.delete(name=sandbox_name)
         ),
@@ -1617,8 +1632,13 @@ def test_drive(shared: _Shared) -> None:
 
     def delete_on_timeout() -> None:
         # The test's own client may be the one hung.
-        with _management_client() as timeout_management:
-            timeout_management.drives.delete(name=name)
+        try:
+            with _management_client() as timeout_management:
+                timeout_management.drives.delete(name=name)
+        except ResponseError as err:
+            # A drive never created leaves nothing to delete.
+            if err.status_code != 404:
+                raise
 
     with (
         cleanup_on_timeout(delete_on_timeout),
@@ -1784,7 +1804,7 @@ def _watch_until_written_sync(
 def _delete_and_wait(client: SandboxClient, name: str) -> None:
     # Cleanup only: a sandbox must be gone before its image can be deleted.
     client.delete(name=name)
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + 30
     while True:
         try:
             info = client.get_info(name=name)
@@ -1805,16 +1825,15 @@ def _delete_on_timeout(
     delete: Callable[[SandboxClient], object],
 ) -> contextlib.AbstractContextManager[None]:
     # Runs delete if a test times out inside the block, on a client of its own,
-    # since the test's may be the one hung. Errors are printed, not raised, so
-    # the cleanups after it still run.
+    # since the test's may be the one hung.
     def cleanup() -> None:
         try:
             with _client() as client:
                 delete(client)
-        except (SandboxError, httpx.HTTPError, pydantic.ValidationError) as err:
+        except SandboxAPIError as err:
             # A resource never created leaves nothing to delete.
-            if not (isinstance(err, SandboxAPIError) and err.status == 404):
-                print(f"cleanup after timeout failed: {err!r}")
+            if err.status != 404:
+                raise
 
     return cleanup_on_timeout(cleanup)
 

@@ -13,7 +13,7 @@ import pytest_timeout
 
 # How long the cleanups registered with cleanup_on_timeout may take in all
 # before a timed out test's process exits anyway.
-_TIMEOUT_CLEANUP_BUDGET = 60.0
+_TIMEOUT_CLEANUP_BUDGET = 120.0
 
 # Cleanups to run if a test times out, by registration. A timeout exits the
 # process at once, skipping fixture teardown and finally blocks.
@@ -52,11 +52,15 @@ def pytest_timeout_set_timer(
 
             def run() -> None:
                 for cleanup in cleanups:
-                    cleanup()
+                    # Any failure, of any kind, is printed rather than raised,
+                    # so the cleanups after it still run.
+                    try:
+                        cleanup()
+                    except Exception as err:  # noqa: BLE001
+                        print(f"cleanup after timeout failed: {err!r}")
 
             # A cleanup can hang like the test did, so they run on a thread
-            # that is abandoned once the budget is spent. Each handles its own
-            # errors, since one raising ends the rest.
+            # that is abandoned once the budget is spent.
             runner = threading.Thread(target=run, name="timeout cleanup", daemon=True)
             runner.start()
             runner.join(_TIMEOUT_CLEANUP_BUDGET)
