@@ -622,6 +622,10 @@ class ImageClient:
     ) -> Iterator[ImageTagInfo]:
         """List an image's versions, fetching further pages as iteration reaches them.
 
+        The listing is eventually consistent, so right after a push it may
+        briefly be missing versions that :attr:`ImageInfo.tag_count` already
+        counts.
+
         Args:
             name: Name of the image.
             name_prefix: Only tags whose names start with this,

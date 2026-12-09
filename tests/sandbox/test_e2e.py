@@ -1140,16 +1140,29 @@ async def test_image_pushed_is_found(
         listed = await asyncio.to_thread(
             lambda: list(client.images.list(name_prefix=name))
         )
-        tags = await asyncio.to_thread(lambda: list(client.images.list_tags(name=name)))
         logs = await asyncio.to_thread(client.images.logs, name=name)
     else:
         info = await client.images.get_info(name=name)
         listed = [image async for image in client.images.list(name_prefix=name)]
-        tags = [tag async for tag in client.images.list_tags(name=name)]
         logs = await client.images.logs(name=name)
     assert info.status == "BUILT"
+    assert info.tag_count
     assert [image.name for image in listed] == [name]
-    assert tags
+    # The tag list is eventually consistent, so right after a build it can
+    # briefly have fewer tags than the image.
+    deadline = time.monotonic() + 30
+    while True:
+        if isinstance(client, SandboxClient):
+            tags = await asyncio.to_thread(
+                lambda: list(client.images.list_tags(name=name))
+            )
+        else:
+            tags = [tag async for tag in client.images.list_tags(name=name)]
+        if len(tags) == info.tag_count:
+            break
+        if time.monotonic() > deadline:
+            pytest.fail(f"listed {len(tags)} tags, want {info.tag_count}")
+        await asyncio.sleep(0.2)
     # Not checked for content: some builds have no logs on the server, so only
     # the order is asserted.
     assert [line.timestamp for line in logs] == sorted(line.timestamp for line in logs)
