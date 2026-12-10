@@ -18,6 +18,9 @@ split between them and create their own volumes and sandbox, and the drive
 test, which runs on the sync client only and creates its own drive. One image is
 pushed per run, except on Python 3.11, and a sandbox created from it; both are
 always deleted.
+
+A test timing out ends the run at once, without teardown, so each of these is
+also deleted then, through tests.conftest.cleanup_on_timeout.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ from baseten.sandbox import (
     SandboxVolumeMount,
     VolumeInfo,
 )
+from tests.conftest import cleanup_on_timeout
 
 API_KEY = os.environ.get("BASETEN_E2E_TEST_API_KEY", "")
 DOMAIN = os.environ.get("BASETEN_E2E_TEST_DOMAIN", "")
@@ -122,34 +126,40 @@ async def async_client() -> AsyncIterator[AsyncSandboxClient]:
 def shared(sync_client: SandboxClient) -> Iterator[_Shared]:
     name = _unique()
     started = datetime.now(UTC)
-    # The name is known before creating, so even a partial create is removed.
-    try:
-        created = sync_client.create(
-            name=name,
-            region=_REGION,
-            labels=_LABELS,
-            envs=_SHARED_ENVS,
-        )
-        # Create returns once the sandbox is up, so there is nothing to wait
-        # for.
-        assert created.info.status == "DEPLOYED"
-    except BaseException:
+    # The name is known before creating, so even a partial create is removed,
+    # including on a timeout, unless the sandbox is meant to be kept.
+    with (
+        contextlib.nullcontext()
+        if KEEP_SANDBOX
+        else _delete_on_timeout(lambda timeout_client: timeout_client.delete(name=name))
+    ):
         try:
-            sync_client.delete(name=name)
-        except SandboxAPIError as err:
-            # A create that never got through leaves nothing to delete. The
-            # original error is raised either way.
-            if err.status != 404:
-                print(f"failed to delete sandbox {name} after setup failed: {err}")
-        raise
-    try:
-        yield _Shared(name=name, info=created.info, started=started)
-    finally:
-        if KEEP_SANDBOX:
-            print(f"BASETEN_E2E_TEST_KEEP_SANDBOX set; leaving sandbox {name}")
-        else:
-            deleted = sync_client.delete(name=name)
-            assert (deleted.name, deleted.status) == (name, "DELETING")
+            created = sync_client.create(
+                name=name,
+                region=_REGION,
+                labels=_LABELS,
+                envs=_SHARED_ENVS,
+            )
+            # Create returns once the sandbox is up, so there is nothing to
+            # wait for.
+            assert created.info.status == "DEPLOYED"
+        except BaseException:
+            try:
+                sync_client.delete(name=name)
+            except SandboxAPIError as err:
+                # A create that never got through leaves nothing to delete.
+                # The original error is raised either way.
+                if err.status != 404:
+                    print(f"failed to delete sandbox {name} after setup failed: {err}")
+            raise
+        try:
+            yield _Shared(name=name, info=created.info, started=started)
+        finally:
+            if KEEP_SANDBOX:
+                print(f"BASETEN_E2E_TEST_KEEP_SANDBOX set; leaving sandbox {name}")
+            else:
+                deleted = sync_client.delete(name=name)
+                assert (deleted.name, deleted.status) == (name, "DELETING")
 
 
 # Each test runs on both clients: the sync one's calls go to a thread, so test
@@ -1098,36 +1108,48 @@ def pushed_image() -> Iterator[_PushedImage]:
         .add_file("/hello.txt", "hello from the image")
         .run_commands("echo built by RUN > /run.txt")
     )
-    try:
-        pushed = client.images.push(name=image_name, builder=builder)
-        assert (pushed.name, pushed.status) == (image_name, "BUILT")
-        sandbox_created = True
-        created = client.create(
-            name=sandbox_name,
-            image=f"{image_name}:latest",
-            region=_REGION,
-            labels=_LABELS,
-        )
-        assert created.info.status == "DEPLOYED"
-        yield _PushedImage(name=image_name, builder=builder, sandbox_name=sandbox_name)
-    finally:
-        # The image cannot be deleted while a sandbox uses it. Cleanup errors
-        # are printed rather than raised, so they never hide the test's own
-        # failure.
+    # On a timeout, the sandbox is deleted first, registered last, and waited
+    # on, since the image cannot be deleted while a sandbox uses it.
+    with (
+        _delete_on_timeout(
+            lambda timeout_client: timeout_client.images.delete(name=image_name)
+        ),
+        _delete_on_timeout(
+            lambda timeout_client: _delete_and_wait(timeout_client, sandbox_name)
+        ),
+    ):
         try:
-            if sandbox_created:
-                _delete_and_wait(client, sandbox_name)
-            client.images.delete(name=image_name)
-        except (
-            SandboxError,
-            httpx.HTTPError,
-            TimeoutError,
-            pydantic.ValidationError,
-        ) as err:
-            if not (isinstance(err, SandboxAPIError) and err.status == 404):
-                print(f"cleanup of image {image_name} failed: {err!r}")
+            pushed = client.images.push(name=image_name, builder=builder)
+            assert (pushed.name, pushed.status) == (image_name, "BUILT")
+            sandbox_created = True
+            created = client.create(
+                name=sandbox_name,
+                image=f"{image_name}:latest",
+                region=_REGION,
+                labels=_LABELS,
+            )
+            assert created.info.status == "DEPLOYED"
+            yield _PushedImage(
+                name=image_name, builder=builder, sandbox_name=sandbox_name
+            )
         finally:
-            client.close()
+            # The image cannot be deleted while a sandbox uses it. Cleanup
+            # errors are printed rather than raised, so they never hide the
+            # test's own failure.
+            try:
+                if sandbox_created:
+                    _delete_and_wait(client, sandbox_name)
+                client.images.delete(name=image_name)
+            except (
+                SandboxError,
+                httpx.HTTPError,
+                TimeoutError,
+                pydantic.ValidationError,
+            ) as err:
+                if not (isinstance(err, SandboxAPIError) and err.status == 404):
+                    print(f"cleanup of image {image_name} failed: {err!r}")
+            finally:
+                client.close()
 
 
 @pytest.mark.asyncio
@@ -1428,53 +1450,56 @@ async def test_volume_crud() -> None:
     print(f"volume {name}")
     labels = {**_LABELS, "step": "create"}
     deleted: VolumeInfo | None = None
-    async with _async_client() as client:
-        volumes = client.volumes
-        # The name is known before creating, so even a partial create is
-        # removed.
-        try:
-            created = await volumes.create(
-                name=name, size=512, region=_REGION, labels=labels
-            )
-            assert (created.name, created.region) == (name, _REGION)
-            # The server normalizes either size form to a size string.
-            assert created.size == "512Mi"
-            assert created.attached_to is None
-            assert created.created_by
-            assert created.created_at is not None
-            _assert_within_run(started, created.created_at)
-            begun = time.monotonic()
-            while (info := await volumes.get_info(name=name)).status != "DEPLOYED":
-                assert info.status != "FAILED"
-                if time.monotonic() - begun > _VOLUME_WAIT:
-                    pytest.fail(f"volume still {info.status} after {_VOLUME_WAIT}s")
-                await asyncio.sleep(_VOLUME_POLL)
-            print(f"volume deployed {time.monotonic() - begun:.1f}s after create")
-            assert info.labels == labels
+    # The name is known before creating, so even a partial create is removed,
+    # including on a timeout.
+    with _delete_on_timeout(
+        lambda timeout_client: timeout_client.volumes.delete(name=name)
+    ):
+        async with _async_client() as client:
+            volumes = client.volumes
+            try:
+                created = await volumes.create(
+                    name=name, size=512, region=_REGION, labels=labels
+                )
+                assert (created.name, created.region) == (name, _REGION)
+                # The server normalizes either size form to a size string.
+                assert created.size == "512Mi"
+                assert created.attached_to is None
+                assert created.created_by
+                assert created.created_at is not None
+                _assert_within_run(started, created.created_at)
+                begun = time.monotonic()
+                while (info := await volumes.get_info(name=name)).status != "DEPLOYED":
+                    assert info.status != "FAILED"
+                    if time.monotonic() - begun > _VOLUME_WAIT:
+                        pytest.fail(f"volume still {info.status} after {_VOLUME_WAIT}s")
+                    await asyncio.sleep(_VOLUME_POLL)
+                print(f"volume deployed {time.monotonic() - begun:.1f}s after create")
+                assert info.labels == labels
 
-            listed = [volume async for volume in volumes.list(query=name)]
-            # List omits labels.
-            assert [(v.name, v.labels) for v in listed if v.name == name] == [
-                (name, None)
-            ]
-            labels = {**_LABELS, "step": "update"}
-            updated = await volumes.update(name=name, labels=labels)
-            assert (updated.size, updated.labels) == ("512Mi", labels)
-            with pytest.raises(SandboxAPIError) as shrunk:
-                await volumes.update(name=name, size=256)
-            assert shrunk.value.status == 400
+                listed = [volume async for volume in volumes.list(query=name)]
+                # List omits labels.
+                assert [(v.name, v.labels) for v in listed if v.name == name] == [
+                    (name, None)
+                ]
+                labels = {**_LABELS, "step": "update"}
+                updated = await volumes.update(name=name, labels=labels)
+                assert (updated.size, updated.labels) == ("512Mi", labels)
+                with pytest.raises(SandboxAPIError) as shrunk:
+                    await volumes.update(name=name, size=256)
+                assert shrunk.value.status == 400
 
-            deleted = await volumes.delete(name=name)
-            assert deleted.status == "DELETING"
-        finally:
-            # Cleanup errors are printed rather than raised, so they never hide
-            # the test's own failure.
-            if deleted is None:
-                try:
-                    await volumes.delete(name=name)
-                except SandboxAPIError as err:
-                    if err.status != 404:
-                        print(f"cleanup of volume {name} failed: {err!r}")
+                deleted = await volumes.delete(name=name)
+                assert deleted.status == "DELETING"
+            finally:
+                # Cleanup errors are printed rather than raised, so they never
+                # hide the test's own failure.
+                if deleted is None:
+                    try:
+                        await volumes.delete(name=name)
+                    except SandboxAPIError as err:
+                        if err.status != 404:
+                            print(f"cleanup of volume {name} failed: {err!r}")
 
 
 # Covers mounting a volume and the volume calls that interact with it, on the
@@ -1485,7 +1510,32 @@ def test_volume_mount() -> None:
     print(f"volume {volume_name}, sandbox {sandbox_name}")
     volume_live = sandbox_live = False
     deleted: VolumeInfo | None = None
-    with _client() as client:
+
+    def delete_volume_when_released(timeout_client: SandboxClient) -> None:
+        # Retries until the deleted sandbox has let go of the volume. Raises
+        # TimeoutError rather than failing the test, which a timeout cleanup
+        # could not catch.
+        deadline = time.monotonic() + _VOLUME_WAIT
+        while True:
+            try:
+                timeout_client.volumes.delete(name=volume_name)
+                return
+            except SandboxAPIError as err:
+                if err.status != 409:
+                    raise
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"volume {volume_name} still in use")
+            time.sleep(_VOLUME_POLL)
+
+    # On a timeout, the sandbox is deleted first, registered last, and the
+    # volume once the sandbox has let go of it.
+    with (
+        _delete_on_timeout(delete_volume_when_released),
+        _delete_on_timeout(
+            lambda timeout_client: timeout_client.delete(name=sandbox_name)
+        ),
+        _client() as client,
+    ):
         volumes = client.volumes
 
         def deployed() -> bool:
@@ -1592,7 +1642,22 @@ def test_drive(shared: _Shared) -> None:
     print(f"drive {name}")
     labels = {**_LABELS, "step": "create"}
     deleted: DriveInfo | None = None
-    with _management_client() as management, _client() as client:
+
+    def delete_on_timeout() -> None:
+        # The test's own client may be the one hung.
+        try:
+            with _management_client() as timeout_management:
+                timeout_management.drives.delete(name=name)
+        except ResponseError as err:
+            # A drive never created leaves nothing to delete.
+            if err.status_code != 404:
+                raise
+
+    with (
+        cleanup_on_timeout(delete_on_timeout),
+        _management_client() as management,
+        _client() as client,
+    ):
         drives = management.drives
         sandbox = client.get(name=shared.name)
         # The name is known before creating, so even a partial create is
@@ -1752,7 +1817,7 @@ def _watch_until_written_sync(
 def _delete_and_wait(client: SandboxClient, name: str) -> None:
     # Cleanup only: a sandbox must be gone before its image can be deleted.
     client.delete(name=name)
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + 30
     while True:
         try:
             info = client.get_info(name=name)
@@ -1767,6 +1832,23 @@ def _delete_and_wait(client: SandboxClient, name: str) -> None:
         if time.monotonic() > deadline:
             raise TimeoutError(f"sandbox {name} is still {info.status}")
         time.sleep(2)
+
+
+def _delete_on_timeout(
+    delete: Callable[[SandboxClient], object],
+) -> contextlib.AbstractContextManager[None]:
+    # Runs delete if a test times out inside the block, on a client of its own,
+    # since the test's may be the one hung.
+    def cleanup() -> None:
+        try:
+            with _client() as client:
+                delete(client)
+        except SandboxAPIError as err:
+            # A resource never created leaves nothing to delete.
+            if err.status != 404:
+                raise
+
+    return cleanup_on_timeout(cleanup)
 
 
 def _require_env() -> None:

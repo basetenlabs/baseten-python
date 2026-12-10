@@ -77,9 +77,9 @@ packages = ["baseten"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Fails any test, including the fixture setup it triggers, that runs over two
-# minutes, dumping every thread's stack. Thread mode works on Windows too.
+# minutes, dumping every thread's stack. tests/conftest.py replaces the timer to
+# run cleanups first.
 timeout = 120
-timeout_method = "thread"
 # Async tests and fixtures share one event loop, so session-scoped async
 # clients, like the e2e tests' shared client, work in every test.
 asyncio_default_test_loop_scope = "session"
