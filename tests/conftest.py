@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import json
 import threading
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -50,20 +51,24 @@ def pytest_timeout_set_timer(
             with _timeout_cleanups_lock:
                 cleanups = list(reversed(_timeout_cleanups.values()))
 
-            def run() -> None:
-                for cleanup in cleanups:
-                    # Any failure, of any kind, is printed rather than raised,
-                    # so the cleanups after it still run.
-                    try:
-                        cleanup()
-                    except Exception as err:  # noqa: BLE001
-                        print(f"cleanup after timeout failed: {err!r}")
+            def run(cleanup: Callable[[], object]) -> None:
+                # Any failure, of any kind, is printed rather than raised.
+                try:
+                    cleanup()
+                except Exception as err:  # noqa: BLE001
+                    print(f"cleanup after timeout failed: {err!r}")
 
-            # A cleanup can hang like the test did, so they run on a thread
-            # that is abandoned once the budget is spent.
-            runner = threading.Thread(target=run, name="timeout cleanup", daemon=True)
-            runner.start()
-            runner.join(_TIMEOUT_CLEANUP_BUDGET)
+            # A cleanup can hang like the test did, so each runs on a thread
+            # that is abandoned once its share of the budget is spent. Each gets
+            # an even share of what is left, so one that stalls cannot take the
+            # others' time, and what one leaves unused goes to the rest.
+            deadline = time.monotonic() + _TIMEOUT_CLEANUP_BUDGET
+            for i, cleanup in enumerate(cleanups):
+                runner = threading.Thread(
+                    target=run, args=(cleanup,), name="timeout cleanup", daemon=True
+                )
+                runner.start()
+                runner.join((deadline - time.monotonic()) / (len(cleanups) - i))
         pytest_timeout.timeout_timer(item, settings)
 
     timer = threading.Timer(settings.timeout, timed_out)
