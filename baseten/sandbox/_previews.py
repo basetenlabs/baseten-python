@@ -38,7 +38,7 @@ class SandboxPreviewInfo:
     """HTTPS URL serving the port.
 
     Requests to a private preview need a token from
-    :meth:`SandboxPreviews.create_token`.
+    :meth:`SandboxPreviews.create_token`, which says how to send it.
     """
 
     status: SandboxPreviewStatus
@@ -80,8 +80,8 @@ class SandboxPreviewTokenInfo:
     token: str
     """Value granting access.
 
-    Append it to the preview URL as ``?preview_token=<token>``; the first
-    request sets a cookie so a browser can keep navigating without it.
+    Append it to :attr:`SandboxPreviewInfo.url` as ``?preview_token=<token>``;
+    the first request sets a cookie so a browser can keep navigating without it.
     """
 
     expires_at: datetime
@@ -125,8 +125,8 @@ class SandboxPreviews:
                 the server when ``None``.
             create_if_not_exists: When true, return the existing preview with
                 this name, unchanged, instead of failing.
-            public: Make the URL reachable without a token. Defaults to false,
-                a private preview.
+            public: Make the URL reachable without a token from
+                :meth:`create_token`. Defaults to false, a private preview.
             response_headers: Headers added to every response the preview
                 serves, such as CORS headers.
             request_headers: Headers added to every request forwarded to the
@@ -290,6 +290,10 @@ class SandboxPreviews:
     ) -> SandboxPreviewTokenInfo:
         """Create a token granting access to a private preview.
 
+        Append :attr:`SandboxPreviewTokenInfo.token` to
+        :attr:`SandboxPreviewInfo.url` as ``?preview_token=<token>``; the first
+        request sets a cookie so a browser can keep navigating without it.
+
         Args:
             preview_name: Name of the private preview.
             expires_at: When the token stops working.
@@ -320,6 +324,7 @@ class SandboxPreviews:
 
         Expired tokens are included until the server removes them. A public
         preview has no tokens, and the server rejects the call.
+        :attr:`SandboxPreviewTokenInfo.token` says how to use one.
 
         Args:
             preview_name: Name of the private preview.
@@ -400,8 +405,8 @@ class AsyncSandboxPreviews:
                 the server when ``None``.
             create_if_not_exists: When true, return the existing preview with
                 this name, unchanged, instead of failing.
-            public: Make the URL reachable without a token. Defaults to false,
-                a private preview.
+            public: Make the URL reachable without a token from
+                :meth:`create_token`. Defaults to false, a private preview.
             response_headers: Headers added to every response the preview
                 serves, such as CORS headers.
             request_headers: Headers added to every request forwarded to the
@@ -567,6 +572,10 @@ class AsyncSandboxPreviews:
     ) -> SandboxPreviewTokenInfo:
         """Create a token granting access to a private preview.
 
+        Append :attr:`SandboxPreviewTokenInfo.token` to
+        :attr:`SandboxPreviewInfo.url` as ``?preview_token=<token>``; the first
+        request sets a cookie so a browser can keep navigating without it.
+
         Args:
             preview_name: Name of the private preview.
             expires_at: When the token stops working.
@@ -597,6 +606,7 @@ class AsyncSandboxPreviews:
 
         Expired tokens are included until the server removes them. A public
         preview has no tokens, and the server rejects the call.
+        :attr:`SandboxPreviewTokenInfo.token` says how to use one.
 
         Args:
             preview_name: Name of the private preview.
