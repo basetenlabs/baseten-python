@@ -127,9 +127,8 @@ from baseten.sandbox._volumes import (
 )
 from baseten.sandbox._webhooks import (
     SANDBOX_WEBHOOK_SIGNATURE_HEADER,
-    SandboxProcessExitedEvent,
-    sign_sandbox_webhook,
-    verify_process_exited_webhook,
+    sign_webhook_event,
+    verify_webhook_event,
 )
 
 __all__ = [
@@ -206,7 +205,6 @@ __all__ = [
     "SandboxProcessExecEvent",
     "SandboxProcessExecEventExit",
     "SandboxProcessExecEventOutput",
-    "SandboxProcessExitedEvent",
     "SandboxProcessInfo",
     "SandboxProcessLogLine",
     "SandboxProcessLogs",
@@ -223,6 +221,6 @@ __all__ = [
     "VolumeInfo",
     "VolumeStatus",
     "default_image_ignore_file",
-    "sign_sandbox_webhook",
-    "verify_process_exited_webhook",
+    "sign_webhook_event",
+    "verify_webhook_event",
 ]

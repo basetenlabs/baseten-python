@@ -203,7 +203,7 @@ class SandboxProcess:
             callback_url: URL the sandbox POSTs a signed ``process.exited``
                 webhook to when the process ends for good, not when it is
                 restarted after a failure. Requires *callback_secret*. Parse
-                and check it with :func:`verify_process_exited_webhook`.
+                and check it with :func:`verify_webhook_event`.
             callback_secret: Key the webhook is signed with, at least 32
                 characters. Never returned by the API.
         """
@@ -271,7 +271,7 @@ class SandboxProcess:
             callback_url: URL the sandbox POSTs a signed ``process.exited``
                 webhook to when the process ends for good, not when it is
                 restarted after a failure. Requires *callback_secret*. Parse
-                and check it with :func:`verify_process_exited_webhook`.
+                and check it with :func:`verify_webhook_event`.
             callback_secret: Key the webhook is signed with, at least 32
                 characters. Never returned by the API.
         """

@@ -43,6 +43,7 @@ import pydantic
 import pytest
 import pytest_asyncio
 
+import baseten.client.sandboxapi
 from baseten.client import DriveInfo, ManagementClient
 from baseten.client.managementapi import ResponseError
 from baseten.sandbox import (
@@ -64,7 +65,9 @@ from baseten.sandbox import (
     SandboxProcessExecEventOutput,
     SandboxProcessWaitTimeoutError,
     SandboxVolumeMount,
+    SandboxWebhookError,
     VolumeInfo,
+    verify_webhook_event,
 )
 from tests.conftest import cleanup_on_timeout
 
@@ -1405,6 +1408,112 @@ async def test_previews(sandbox: Sandbox | AsyncSandbox) -> None:
             else:
                 await sandbox.previews.delete(name=name)
         await _kill_quietly(sandbox, server)
+
+
+# Stores the last POST's body and signature header under the directory it is
+# formatted with, the body last and renamed into place, so a reader that sees
+# the body also sees its signature. Formatted with the port and directory.
+_WEBHOOK_RECEIVER = """import http.server, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        with open("{directory}/signature", "w") as f:
+            f.write(self.headers.get("X-BASETEN-SIGNATURE", ""))
+        with open("{directory}/body.tmp", "wb") as f:
+            f.write(body)
+        os.rename("{directory}/body.tmp", "{directory}/body")
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+http.server.ThreadingHTTPServer(("0.0.0.0", {port}), Handler).serve_forever()
+"""
+
+
+# A process in one sandbox posts its exit webhook to a receiver in another,
+# through a public preview, so the webhook takes the real network path. Runs on
+# the sync client only, since it creates a sandbox of its own.
+def test_process_exit_webhook_between_sandboxes(
+    sync_client: SandboxClient, shared: _Shared
+) -> None:
+    receiver = sync_client.get(info=shared.info)
+    directory = f"/tmp/e2e-webhook/{_unique()}"
+    server, preview, process = _unique(), _unique(), _unique()
+    sender_name = _unique()
+    secret = secrets.token_hex(32)
+    port = 8125
+    print(f"webhook sender sandbox {sender_name}")
+    script = _WEBHOOK_RECEIVER.replace("{port}", str(port)).replace(
+        "{directory}", directory
+    )
+    with _delete_on_timeout(
+        lambda timeout_client: timeout_client.delete(name=sender_name)
+    ):
+        try:
+            receiver.fs.mkdir(path=directory)
+            receiver.fs.write(path=f"{directory}/server.py", content=script)
+            receiver.process.exec(
+                command="python3 server.py",
+                working_dir=directory,
+                name=server,
+                wait_for_ports=[port],
+            )
+            url = receiver.previews.create(port=port, name=preview, public=True).url
+            sender = sync_client.create(
+                name=sender_name, region=_REGION, labels=_LABELS
+            )
+            sender.process.exec(
+                command="exit 3",
+                name=process,
+                callback_url=url,
+                callback_secret=secret,
+                wait_for_completion=True,
+            )
+            # The sandbox sends the webhook once the process ends, and the
+            # preview may take a moment to start serving, which the sandbox
+            # retries through.
+            deadline = time.monotonic() + 60
+            while True:
+                try:
+                    body = receiver.fs.read_bytes(path=f"{directory}/body")
+                    break
+                except SandboxAPIError as err:
+                    if err.status != 404 or time.monotonic() > deadline:
+                        raise
+                time.sleep(1)
+            signature = receiver.fs.read(path=f"{directory}/signature")
+
+            event = baseten.client.sandboxapi.WebhookEvent.model_validate_json(
+                body, strict=True
+            )
+            assert isinstance(event.root, baseten.client.sandboxapi.ProcessExitedEvent)
+            assert (event.root.name, event.root.exitCode, event.root.status) == (
+                process,
+                3,
+                "failed",
+            )
+            # TODO: Remove once every environment runs a sandbox-api that
+            # signs with X-BASETEN-SIGNATURE; older ones sign under another
+            # header.
+            if not signature:
+                pytest.skip("this environment's sandbox-api predates the header")
+            assert (
+                verify_webhook_event(body=body, signature=signature, secret=secret)
+                == event
+            )
+            with pytest.raises(SandboxWebhookError):
+                verify_webhook_event(body=body, signature=signature, secret="x" * 64)
+        finally:
+            # Cleanup errors are printed rather than raised, so they never hide
+            # the test's own failure.
+            with contextlib.suppress(Exception):
+                receiver.previews.delete(name=preview)
+            with contextlib.suppress(Exception):
+                receiver.process.kill(identifier=server)
+            try:
+                sync_client.delete(name=sender_name)
+            except SandboxAPIError as err:
+                if err.status != 404:
+                    print(f"cleanup of sandbox {sender_name} failed: {err!r}")
 
 
 def _rejected(status: int, body: str) -> bool:

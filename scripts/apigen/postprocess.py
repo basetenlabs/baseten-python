@@ -33,12 +33,10 @@ _DICT_CONSTR = re.compile(
     r"dict\[constr\(pattern=(?P<pat>r?\"[^\"]+\")\), (?P<val>[\w.]+)\]"
 )
 
-# Fields holding a secret the caller chose, kept out of the model's repr so
-# printing or logging a request does not leak them. They are still sent.
-_SECRET_FIELDS = frozenset({"callbackSecret"})
 
-
-def postprocess_models(src: str) -> str:
+def postprocess_models(
+    src: str, secret_fields: frozenset[tuple[str, str]] = frozenset()
+) -> str:
     src = _ROOT_MODEL_BLOCK.sub(_widen_root_annotation, src)
     src = _DICT_CONSTR.sub(
         r"dict[Annotated[str, Field(pattern=\g<pat>)], \g<val>]", src
@@ -49,33 +47,40 @@ def postprocess_models(src: str) -> str:
         src = src.replace(", constr\n", "\n")
     src = _allow_population_by_field_name(src)
     src = _validate_literal_model_defaults(src)
-    src = _hide_secret_fields(src)
+    src = _hide_secret_fields(src, secret_fields)
     src = _open_literals(src)
     return _open_tagged_unions(src)
 
 
-def _hide_secret_fields(src: str) -> str:
-    """Add ``repr=False`` to the Field of every field in _SECRET_FIELDS."""
+def _hide_secret_fields(src: str, secret_fields: frozenset[tuple[str, str]]) -> str:
+    """Add ``repr=False`` to the Field of every (class, field) in *secret_fields*."""
     starts = _line_starts(src)
     offsets = []
-    for node in ast.walk(ast.parse(src)):
-        if not (
-            isinstance(node, ast.AnnAssign)
-            and isinstance(node.target, ast.Name)
-            and node.target.id in _SECRET_FIELDS
-        ):
+    for cls in ast.parse(src).body:
+        if not isinstance(cls, ast.ClassDef):
             continue
-        for call in ast.walk(node.annotation):
-            if (
-                isinstance(call, ast.Call)
-                and isinstance(call.func, ast.Name)
-                and call.func.id == "Field"
+        for node in cls.body:
+            if not (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and (cls.name, node.target.id) in secret_fields
             ):
-                func = call.func
-                assert func.end_lineno is not None and func.end_col_offset is not None
-                # Just past "Field(". Columns are UTF-8 byte offsets, but
-                # everything before a field name on its line is ASCII.
-                offsets.append(starts[func.end_lineno - 1] + func.end_col_offset + 1)
+                continue
+            for call in ast.walk(node.annotation):
+                if (
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Name)
+                    and call.func.id == "Field"
+                ):
+                    func = call.func
+                    assert (
+                        func.end_lineno is not None and func.end_col_offset is not None
+                    )
+                    # Just past "Field(". Columns are UTF-8 byte offsets, but
+                    # everything before a field name on its line is ASCII.
+                    offsets.append(
+                        starts[func.end_lineno - 1] + func.end_col_offset + 1
+                    )
     for offset in sorted(offsets, reverse=True):
         src = src[:offset] + "repr=False, " + src[offset:]
     return src
@@ -107,6 +112,35 @@ def _open_tagged_unions(src: str) -> str:
         )
     if not edits:
         return src
+
+    # A root model whose root is such a union declares the same type as its
+    # RootModel parameter, so the class header matches the field.
+    for cls in tree.body:
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        for base in cls.bases:
+            if not (
+                isinstance(base, ast.Subscript)
+                and isinstance(base.value, ast.Name)
+                and base.value.id == "RootModel"
+                and any(
+                    isinstance(stmt, ast.AnnAssign)
+                    and isinstance(stmt.target, ast.Name)
+                    and stmt.target.id == "root"
+                    and any(_is_tagged_union(n) for n in ast.walk(stmt.annotation))
+                    for stmt in cls.body
+                )
+            ):
+                continue
+            inner = base.slice
+            assert inner.end_lineno is not None and inner.end_col_offset is not None
+            edits.append(
+                (
+                    line_starts[inner.lineno - 1] + inner.col_offset,
+                    line_starts[inner.end_lineno - 1] + inner.end_col_offset,
+                    f"{ast.get_source_segment(src, inner)} | dict[str, Any]",
+                )
+            )
 
     # Apply last to first so earlier offsets stay valid.
     for start, end, replacement in sorted(edits, reverse=True):

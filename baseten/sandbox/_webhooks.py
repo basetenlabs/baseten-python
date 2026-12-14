@@ -2,17 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import time
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from typing import Literal
+from datetime import timedelta
+from typing import Any, get_args
 
 import pydantic
 
-from baseten.client import sandboxapi
-from baseten.sandbox._common import parse_timestamp
-from baseten.sandbox._errors import SandboxError, SandboxWebhookError
-from baseten.sandbox._process import SandboxProcessStatus
+import baseten.client.sandboxapi
+from baseten.sandbox._errors import SandboxWebhookError
 
 SANDBOX_WEBHOOK_SIGNATURE_HEADER = "X-BASETEN-SIGNATURE"
 """Header holding a sandbox webhook's signature, as Baseten async inference
@@ -23,49 +21,22 @@ _SIGNATURE_SCHEME = "v1="
 _DEFAULT_MAX_AGE = timedelta(minutes=5)
 
 
-@dataclass(kw_only=True)
-class SandboxProcessExitedEvent:
-    """A ``process.exited`` webhook, sent when a process started with a
-    callback URL ends for good.
-
-    Not sent when the process is restarted after a failure, only after its
-    last run.
-    """
-
-    type: Literal["process.exited"]
-
-    sandbox: str | None
-    """Name of the sandbox the process ran in, when the sandbox reports it."""
-
-    pid: str
-
-    name: str
-
-    command: str
-
-    exit_code: int
-
-    status: SandboxProcessStatus
-
-    started_at: datetime
-
-    completed_at: datetime | None
-
-    timestamp: datetime
-    """When the sandbox built the webhook. Retries send the same value."""
-
-
-def verify_process_exited_webhook(
+def verify_webhook_event(
     *,
     body: bytes | str,
     signature: str | None,
     secret: str,
     max_age: timedelta | None = _DEFAULT_MAX_AGE,
-) -> SandboxProcessExitedEvent:
-    """Check a ``process.exited`` webhook's signature and parse it.
+) -> baseten.client.sandboxapi.WebhookEvent:
+    """Check a sandbox webhook's signature and age, then parse it.
 
     Pass the request body exactly as received, before any JSON parsing, since
     the signature covers its bytes.
+
+    The result's ``root`` is the typed event, such as
+    :class:`baseten.client.sandboxapi.ProcessExitedEvent`, or a plain dict for
+    an event type this version of the SDK does not know yet. Being the
+    generated model, it serializes back to JSON with ``model_dump_json``.
 
     Args:
         body: Raw request body. A string is taken as UTF-8.
@@ -79,30 +50,55 @@ def verify_process_exited_webhook(
 
     Raises:
         SandboxWebhookError: The signature is missing or does not match, the
-            webhook is too old, or the body is not a ``process.exited``
-            event.
+            webhook is too old, or the body is not a valid event.
     """
     raw = body.encode() if isinstance(body, str) else body
     if not _signature_matches(raw, signature, secret):
         raise SandboxWebhookError("webhook signature does not match")
-    event = _exited_event(raw)
+    try:
+        payload = json.loads(raw)
+    except ValueError as err:
+        raise SandboxWebhookError(f"webhook body is not JSON: {err}") from err
     if max_age is not None:
-        age = abs(time.time() - event.timestamp.timestamp())
-        if age > max_age.total_seconds():
-            raise SandboxWebhookError(
-                f"webhook timestamp is {age:.0f}s from now, over the "
-                f"{max_age.total_seconds():.0f}s allowed"
-            )
+        _check_age(payload, max_age)
+    try:
+        event = baseten.client.sandboxapi.WebhookEvent.model_validate(
+            payload, strict=True
+        )
+    except pydantic.ValidationError as err:
+        raise SandboxWebhookError(f"webhook is not a valid event: {err}") from err
+    # The union falls back to a dict so new event types still parse. A known
+    # type landing there failed its own model, so it is malformed.
+    if isinstance(event.root, dict):
+        kind = event.root.get("type")
+        if not isinstance(kind, str):
+            raise SandboxWebhookError("webhook has no event type")
+        if kind in _KNOWN_TYPES:
+            raise SandboxWebhookError(f"webhook is not a valid {kind} event")
     return event
 
 
-def sign_sandbox_webhook(*, body: bytes | str, secret: str) -> str:
+def sign_webhook_event(*, body: bytes | str, secret: str) -> str:
     """Return the signature header value the sandbox sends for *body*.
 
     For tests of a webhook receiver.
     """
     raw = body.encode() if isinstance(body, str) else body
     return _SIGNATURE_SCHEME + _hex_hmac(raw, secret)
+
+
+def _check_age(payload: Any, max_age: timedelta) -> None:
+    # Every event carries a signed Unix timestamp. Only that field is read
+    # here, so an old or replayed webhook is rejected before it is parsed.
+    timestamp = payload.get("timestamp") if isinstance(payload, dict) else None
+    if not isinstance(timestamp, int) or isinstance(timestamp, bool):
+        raise SandboxWebhookError("webhook has no integer timestamp")
+    age = abs(time.time() - timestamp)
+    if age > max_age.total_seconds():
+        raise SandboxWebhookError(
+            f"webhook timestamp is {age:.0f}s from now, over the "
+            f"{max_age.total_seconds():.0f}s allowed"
+        )
 
 
 def _hex_hmac(body: bytes, secret: str) -> str:
@@ -126,37 +122,16 @@ def _signature_matches(body: bytes, signature: str | None, secret: str) -> bool:
     return matched
 
 
-def _exited_event(raw: bytes) -> SandboxProcessExitedEvent:
-    """Convert a verified webhook body into its event.
+def _event_types(annotation: Any) -> frozenset[str]:
+    """Values of ``type`` that the generated event models accept."""
+    if isinstance(annotation, type) and issubclass(annotation, pydantic.BaseModel):
+        field = annotation.model_fields.get("type")
+        if field is None:
+            return frozenset()
+        return frozenset(v for v in get_args(field.annotation) if isinstance(v, str))
+    return frozenset().union(*(_event_types(arg) for arg in get_args(annotation)))
 
-    The body is validated strictly against the generated
-    :class:`baseten.client.sandboxapi.ProcessExitedEvent`, so a malformed
-    body raises rather than becoming a misleading event.
-    """
-    try:
-        wire = sandboxapi.ProcessExitedEvent.model_validate_json(raw, strict=True)
-    except pydantic.ValidationError as err:
-        raise SandboxWebhookError(
-            f"webhook is not a valid process.exited event: {err}"
-        ) from err
-    if wire.type != "process.exited":
-        raise SandboxWebhookError("webhook is not a process.exited event")
-    try:
-        return SandboxProcessExitedEvent(
-            type="process.exited",
-            sandbox=wire.sandbox or None,
-            pid=wire.pid,
-            name=wire.name,
-            command=wire.command,
-            exit_code=wire.exitCode,
-            status=wire.status,
-            started_at=parse_timestamp(wire.startedAt, "webhook startedAt"),
-            completed_at=parse_timestamp(wire.completedAt, "webhook completedAt")
-            if wire.completedAt
-            else None,
-            timestamp=datetime.fromtimestamp(wire.timestamp, UTC),
-        )
-    except (OverflowError, OSError, ValueError, SandboxError) as err:
-        raise SandboxWebhookError(
-            f"webhook is not a valid process.exited event: {err}"
-        ) from err
+
+_KNOWN_TYPES = _event_types(
+    baseten.client.sandboxapi.WebhookEvent.model_fields["root"].annotation
+)

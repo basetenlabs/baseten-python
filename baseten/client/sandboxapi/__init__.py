@@ -81,6 +81,7 @@ from ._models import (
     TunnelConfigRequest,
     UpgradeRequest,
     UpgradeStatus,
+    WebhookEvent,
 )
 
 __all__ = [
@@ -157,4 +158,5 @@ __all__ = [
     "TunnelConfigRequest",
     "UpgradeRequest",
     "UpgradeStatus",
+    "WebhookEvent",
 ]

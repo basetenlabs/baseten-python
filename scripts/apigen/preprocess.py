@@ -171,16 +171,17 @@ def _hoist_component_schemas(doc: dict) -> None:
 def _prune_unused_schemas(doc: dict) -> None:
     # Remove component schemas not reachable from any operation. Reachability
     # roots are every schema $ref outside components/schemas (paths and the
-    # other component sections) and every schema marked x-webhook; each
+    # other component sections) and every schema marked x-intentional-orphan
+    # (one no route references on purpose, such as a webhook body); each
     # reachable schema's own $refs are then followed transitively.
     components = doc.get("components", {})
     schemas = components.get("schemas", {})
 
     roots: set[str] = set()
     _collect_schema_refs(doc.get("paths", {}), roots)
-    # A webhook body is sent by the API, never returned by a route, so the
-    # spec marks it with x-webhook to keep it.
-    roots.update(name for name, schema in schemas.items() if schema.get("x-webhook"))
+    roots.update(
+        name for name, schema in schemas.items() if schema.get("x-intentional-orphan")
+    )
     for section, value in components.items():
         if section != "schemas":
             _collect_schema_refs(value, roots)
@@ -376,3 +377,19 @@ def _rename_refs(node: object, renames: dict[str, str]) -> None:
     elif isinstance(node, list):
         for child in node:
             _rename_refs(child, renames)
+
+
+def secret_fields(spec: bytes) -> frozenset[tuple[str, str]]:
+    """(schema, property) pairs a preprocessed spec marks ``x-secret: true``.
+
+    Their generated fields are kept out of the model's repr, so printing or
+    logging a request does not leak them. They are still sent.
+    """
+    schemas = json.loads(spec).get("components", {}).get("schemas", {})
+    return frozenset(
+        (name, prop)
+        for name, schema in schemas.items()
+        if isinstance(schema, dict)
+        for prop, prop_schema in (schema.get("properties") or {}).items()
+        if isinstance(prop_schema, dict) and prop_schema.get("x-secret") is True
+    )

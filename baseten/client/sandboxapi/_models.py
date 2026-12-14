@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
@@ -477,7 +477,7 @@ class UpgradeRequest(BaseModel):
 
 
 class ProcessExitedEvent(BaseModel):
-    type: Annotated[Literal["process.exited"] | str, Field(examples=["process.exited"])]
+    type: Annotated[Literal["process.exited"], Field(examples=["process.exited"])]
     sandbox: Annotated[
         str | None,
         Field(
@@ -507,6 +507,20 @@ class ProcessExitedEvent(BaseModel):
             description="Send time in Unix seconds. Signed with the body, so use it to reject replayed webhooks",
             examples=[1767268805],
         ),
+    ]
+
+
+class WebhookEvent(RootModel[ProcessExitedEvent | dict[str, Any]]):
+    root: Annotated[
+        Annotated[
+            ProcessExitedEvent,
+            Field(
+                description="Body of any webhook the sandbox sends, discriminated on type.",
+                discriminator="type",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
     ]
 
 
