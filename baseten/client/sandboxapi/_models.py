@@ -315,21 +315,6 @@ class ProcessLogs(BaseModel):
 
 
 class ProcessRequest(BaseModel):
-    callbackSecret: Annotated[
-        str | None,
-        Field(
-            repr=False,
-            description='Key the webhook is signed with (HMAC-SHA256 of the raw body, sent as "X-BASETEN-SIGNATURE: v1=<hex>"). At least 32 characters; required with callbackUrl. Never returned by the API.',
-            examples=["a-random-secret-of-at-least-32-chars"],
-        ),
-    ] = None
-    callbackUrl: Annotated[
-        str | None,
-        Field(
-            description="URL that receives a signed process.exited webhook when the process ends for good (not on auto-restart). Requires callbackSecret.",
-            examples=["https://example.com/hooks/process"],
-        ),
-    ] = None
     command: Annotated[str, Field(examples=["ls -la"])]
     env: Annotated[dict[str, str] | None, Field(examples=[{'{"PORT"': ' "3000"}'}])] = (
         None
@@ -371,6 +356,21 @@ class ProcessRequest(BaseModel):
         Field(
             description="Working directory of the command. Created with its missing parents when it does not exist, like `docker run -w`, as the user the command runs as. A path that exists but is not a directory, or that this user may not create, fails with 422.",
             examples=["/home/user"],
+        ),
+    ] = None
+    callbackSecret: Annotated[
+        str | None,
+        Field(
+            repr=False,
+            description='Key the webhook is signed with (HMAC-SHA256 of the raw body, sent as "X-BASETEN-SIGNATURE: v1=<hex>"). At least 32 characters; required with callbackUrl. Never returned by the API.',
+            examples=["a-random-secret-of-at-least-32-chars"],
+        ),
+    ] = None
+    callbackUrl: Annotated[
+        str | None,
+        Field(
+            description="URL that receives a signed process.exited webhook when the process ends for good (not on auto-restart). Requires callbackSecret.",
+            examples=["https://example.com/hooks/process"],
         ),
     ] = None
 
@@ -474,6 +474,40 @@ class UpgradeRequest(BaseModel):
             examples=["latest"],
         ),
     ] = None
+
+
+class ProcessExitedEvent(BaseModel):
+    type: Annotated[Literal["process.exited"] | str, Field(examples=["process.exited"])]
+    sandbox: Annotated[
+        str | None,
+        Field(
+            description="Name of the sandbox the process ran in, when known",
+            examples=["my-sandbox"],
+        ),
+    ] = None
+    pid: Annotated[str, Field(examples=["1234"])]
+    name: Annotated[str, Field(examples=["my-process"])]
+    command: Annotated[str, Field(examples=["npm run build"])]
+    exitCode: Annotated[int, Field(examples=[0])]
+    status: Annotated[
+        Literal["completed", "failed", "killed", "stopped"] | str,
+        Field(description="Final status of the process", examples=["completed"]),
+    ]
+    startedAt: Annotated[
+        str,
+        Field(description="Start time (RFC 3339)", examples=["2026-01-01T12:00:00Z"]),
+    ]
+    completedAt: Annotated[
+        str | None,
+        Field(description="End time (RFC 3339)", examples=["2026-01-01T12:00:05Z"]),
+    ]
+    timestamp: Annotated[
+        int,
+        Field(
+            description="Send time in Unix seconds. Signed with the body, so use it to reject replayed webhooks",
+            examples=[1767268805],
+        ),
+    ]
 
 
 class GetCodegenRerankingParams(BaseModel):

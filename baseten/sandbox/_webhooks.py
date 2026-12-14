@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, TypeVar
+from typing import Literal
 
+import pydantic
+
+from baseten.client import sandboxapi
 from baseten.sandbox._common import parse_timestamp
 from baseten.sandbox._errors import SandboxError, SandboxWebhookError
 from baseten.sandbox._process import SandboxProcessStatus
@@ -19,8 +21,6 @@ webhooks do."""
 _SIGNATURE_SCHEME = "v1="
 
 _DEFAULT_MAX_AGE = timedelta(minutes=5)
-
-_T = TypeVar("_T")
 
 
 @dataclass(kw_only=True)
@@ -85,11 +85,7 @@ def verify_process_exited_webhook(
     raw = body.encode() if isinstance(body, str) else body
     if not _signature_matches(raw, signature, secret):
         raise SandboxWebhookError("webhook signature does not match")
-    try:
-        record = json.loads(raw)
-    except ValueError as err:
-        raise SandboxWebhookError("webhook body is not JSON") from err
-    event = _exited_event(record)
+    event = _exited_event(raw)
     if max_age is not None:
         age = abs(time.time() - event.timestamp.timestamp())
         if age > max_age.total_seconds():
@@ -130,52 +126,37 @@ def _signature_matches(body: bytes, signature: str | None, secret: str) -> bool:
     return matched
 
 
-def _exited_event(record: Any) -> SandboxProcessExitedEvent:
+def _exited_event(raw: bytes) -> SandboxProcessExitedEvent:
     """Convert a verified webhook body into its event.
 
-    Every field must have its wire type, so a malformed body raises rather
-    than becoming a misleading event.
+    The body is validated strictly against the generated
+    :class:`baseten.client.sandboxapi.ProcessExitedEvent`, so a malformed
+    body raises rather than becoming a misleading event.
     """
-    if not isinstance(record, dict) or record.get("type") != "process.exited":
-        raise SandboxWebhookError("webhook is not a process.exited event")
-    sandbox = _optional_field(record, "sandbox", str)
-    completed_at = _optional_field(record, "completedAt", str)
     try:
-        return SandboxProcessExitedEvent(
-            type="process.exited",
-            sandbox=sandbox or None,
-            pid=_field(record, "pid", str),
-            name=_field(record, "name", str),
-            command=_field(record, "command", str),
-            exit_code=_field(record, "exitCode", int),
-            status=_field(record, "status", str),
-            started_at=parse_timestamp(
-                _field(record, "startedAt", str), "webhook startedAt"
-            ),
-            completed_at=parse_timestamp(completed_at, "webhook completedAt")
-            if completed_at
-            else None,
-            timestamp=datetime.fromtimestamp(_field(record, "timestamp", int), UTC),
-        )
-    except (OverflowError, OSError, ValueError, SandboxError) as err:
-        if isinstance(err, SandboxWebhookError):
-            raise
+        wire = sandboxapi.ProcessExitedEvent.model_validate_json(raw, strict=True)
+    except pydantic.ValidationError as err:
         raise SandboxWebhookError(
             f"webhook is not a valid process.exited event: {err}"
         ) from err
-
-
-def _field(record: dict[str, Any], key: str, kind: type[_T]) -> _T:
-    """Return ``record[key]`` if it has type *kind*, else raise."""
-    value = record.get(key)
-    # bool is an int subclass, but never a valid int field here.
-    if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
-        raise SandboxWebhookError(
-            f"webhook field {key} is not a {kind.__name__}: {value!r}"
+    if wire.type != "process.exited":
+        raise SandboxWebhookError("webhook is not a process.exited event")
+    try:
+        return SandboxProcessExitedEvent(
+            type="process.exited",
+            sandbox=wire.sandbox or None,
+            pid=wire.pid,
+            name=wire.name,
+            command=wire.command,
+            exit_code=wire.exitCode,
+            status=wire.status,
+            started_at=parse_timestamp(wire.startedAt, "webhook startedAt"),
+            completed_at=parse_timestamp(wire.completedAt, "webhook completedAt")
+            if wire.completedAt
+            else None,
+            timestamp=datetime.fromtimestamp(wire.timestamp, UTC),
         )
-    return value
-
-
-def _optional_field(record: dict[str, Any], key: str, kind: type[_T]) -> _T | None:
-    """As :func:`_field`, but a missing or null field gives ``None``."""
-    return None if record.get(key) is None else _field(record, key, kind)
+    except (OverflowError, OSError, ValueError, SandboxError) as err:
+        raise SandboxWebhookError(
+            f"webhook is not a valid process.exited event: {err}"
+        ) from err

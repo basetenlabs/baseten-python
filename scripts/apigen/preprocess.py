@@ -171,13 +171,16 @@ def _hoist_component_schemas(doc: dict) -> None:
 def _prune_unused_schemas(doc: dict) -> None:
     # Remove component schemas not reachable from any operation. Reachability
     # roots are every schema $ref outside components/schemas (paths and the
-    # other component sections); each reachable schema's own $refs are then
-    # followed transitively.
+    # other component sections) and every schema marked x-webhook; each
+    # reachable schema's own $refs are then followed transitively.
     components = doc.get("components", {})
     schemas = components.get("schemas", {})
 
     roots: set[str] = set()
     _collect_schema_refs(doc.get("paths", {}), roots)
+    # A webhook body is sent by the API, never returned by a route, so the
+    # spec marks it with x-webhook to keep it.
+    roots.update(name for name, schema in schemas.items() if schema.get("x-webhook"))
     for section, value in components.items():
         if section != "schemas":
             _collect_schema_refs(value, roots)
