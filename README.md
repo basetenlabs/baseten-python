@@ -57,6 +57,26 @@ with SandboxClient(api_key="my-api-key") as client:
         client.delete(name=sandbox.name)
 ```
 
+To be told when a process ends instead of waiting for it, pass a `callback_url` and a `callback_secret` of at least 32 characters to `exec`. The sandbox then POSTs a signed `process.exited` webhook to that URL. Check and parse it in your receiver with the raw request body:
+
+```python
+from baseten.sandbox import (
+    SANDBOX_WEBHOOK_SIGNATURE_HEADER,
+    SandboxWebhookError,
+    verify_process_exited_webhook,
+)
+
+try:
+    event = verify_process_exited_webhook(
+        body=request_body,  # bytes, as received
+        signature=request_headers.get(SANDBOX_WEBHOOK_SIGNATURE_HEADER),
+        secret=my_secret,
+    )
+except SandboxWebhookError:
+    ...  # reject the request
+print(event.pid, event.status, event.exit_code)
+```
+
 `AsyncSandboxClient` is the same for async code. Operations the SDK does not wrap are available on the generated clients, through `client.raw_api` for the control plane and `sandbox.raw_api` for a sandbox. See the [API documentation](https://basetenlabs.github.io/baseten-python/) for the rest.
 
 ## Upgrading from 0.8.2 and earlier

@@ -42,6 +42,7 @@ from baseten.sandbox._errors import (
     SandboxError,
     SandboxGatewayError,
     SandboxProcessWaitTimeoutError,
+    SandboxWebhookError,
 )
 from baseten.sandbox._fs import (
     AsyncSandboxFileSystem,
@@ -124,8 +125,15 @@ from baseten.sandbox._volumes import (
     VolumeInfo,
     VolumeStatus,
 )
+from baseten.sandbox._webhooks import (
+    SANDBOX_WEBHOOK_SIGNATURE_HEADER,
+    SandboxProcessExitedEvent,
+    sign_sandbox_webhook,
+    verify_process_exited_webhook,
+)
 
 __all__ = [
+    "SANDBOX_WEBHOOK_SIGNATURE_HEADER",
     "AsyncImageClient",
     "AsyncImageIgnoreFileFunc",
     "AsyncImageIgnoreFileProcessor",
@@ -198,6 +206,7 @@ __all__ = [
     "SandboxProcessExecEvent",
     "SandboxProcessExecEventExit",
     "SandboxProcessExecEventOutput",
+    "SandboxProcessExitedEvent",
     "SandboxProcessInfo",
     "SandboxProcessLogLine",
     "SandboxProcessLogs",
@@ -209,8 +218,11 @@ __all__ = [
     "SandboxTokenProvider",
     "SandboxTokenProviderContext",
     "SandboxVolumeMount",
+    "SandboxWebhookError",
     "VolumeClient",
     "VolumeInfo",
     "VolumeStatus",
     "default_image_ignore_file",
+    "sign_sandbox_webhook",
+    "verify_process_exited_webhook",
 ]

@@ -127,6 +127,13 @@ class SandboxProcessWaitTimeoutError(SandboxError):
         self.identifier = identifier
 
 
+class SandboxWebhookError(SandboxError):
+    """A sandbox webhook that failed verification or could not be parsed.
+
+    Answer the request with an error status and do not act on it.
+    """
+
+
 class ImageUploadError(SandboxError):
     """A failed upload of an image's build context.
 
