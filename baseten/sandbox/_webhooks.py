@@ -6,7 +6,7 @@ import json
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
 from baseten.sandbox._common import parse_timestamp
 from baseten.sandbox._errors import SandboxError, SandboxWebhookError
@@ -19,6 +19,8 @@ webhooks do."""
 _SIGNATURE_SCHEME = "v1="
 
 _DEFAULT_MAX_AGE = timedelta(minutes=5)
+
+_T = TypeVar("_T")
 
 
 @dataclass(kw_only=True)
@@ -129,33 +131,51 @@ def _signature_matches(body: bytes, signature: str | None, secret: str) -> bool:
 
 
 def _exited_event(record: Any) -> SandboxProcessExitedEvent:
-    """Convert a verified webhook body into its event."""
+    """Convert a verified webhook body into its event.
+
+    Every field must have its wire type, so a malformed body raises rather
+    than becoming a misleading event.
+    """
     if not isinstance(record, dict) or record.get("type") != "process.exited":
         raise SandboxWebhookError("webhook is not a process.exited event")
+    sandbox = _optional_field(record, "sandbox", str)
+    completed_at = _optional_field(record, "completedAt", str)
     try:
-        completed_at = record.get("completedAt")
         return SandboxProcessExitedEvent(
             type="process.exited",
-            sandbox=record.get("sandbox") or None,
-            pid=str(record["pid"]),
-            name=str(record["name"]),
-            command=str(record["command"]),
-            exit_code=int(record["exitCode"]),
-            status=str(record["status"]),
-            started_at=parse_timestamp(str(record["startedAt"]), "webhook startedAt"),
-            completed_at=parse_timestamp(str(completed_at), "webhook completedAt")
+            sandbox=sandbox or None,
+            pid=_field(record, "pid", str),
+            name=_field(record, "name", str),
+            command=_field(record, "command", str),
+            exit_code=_field(record, "exitCode", int),
+            status=_field(record, "status", str),
+            started_at=parse_timestamp(
+                _field(record, "startedAt", str), "webhook startedAt"
+            ),
+            completed_at=parse_timestamp(completed_at, "webhook completedAt")
             if completed_at
             else None,
-            timestamp=datetime.fromtimestamp(int(record["timestamp"]), UTC),
+            timestamp=datetime.fromtimestamp(_field(record, "timestamp", int), UTC),
         )
-    except (
-        KeyError,
-        TypeError,
-        ValueError,
-        OverflowError,
-        OSError,
-        SandboxError,
-    ) as err:
+    except (OverflowError, OSError, ValueError, SandboxError) as err:
+        if isinstance(err, SandboxWebhookError):
+            raise
         raise SandboxWebhookError(
             f"webhook is not a valid process.exited event: {err}"
         ) from err
+
+
+def _field(record: dict[str, Any], key: str, kind: type[_T]) -> _T:
+    """Return ``record[key]`` if it has type *kind*, else raise."""
+    value = record.get(key)
+    # bool is an int subclass, but never a valid int field here.
+    if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
+        raise SandboxWebhookError(
+            f"webhook field {key} is not a {kind.__name__}: {value!r}"
+        )
+    return value
+
+
+def _optional_field(record: dict[str, Any], key: str, kind: type[_T]) -> _T | None:
+    """As :func:`_field`, but a missing or null field gives ``None``."""
+    return None if record.get(key) is None else _field(record, key, kind)

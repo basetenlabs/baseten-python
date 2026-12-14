@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
+import baseten.client.sandboxapi
 import baseten.sandbox._retry
 from baseten.sandbox import (
     AsyncSandbox,
@@ -195,6 +196,15 @@ class TestSandboxProcess:
         info = api.sandbox().process.exec(command="sleep 1")
         assert _body(api.requests[0]) == {"command": "sleep 1"}
         assert info.completed_at is None
+
+    def test_callback_secret_left_out_of_request_repr(self) -> None:
+        request = baseten.client.sandboxapi.ProcessRequest(
+            command="true",
+            callbackUrl="https://hooks.test",
+            callbackSecret=_CALLBACK_SECRET,
+        )
+        assert _CALLBACK_SECRET not in repr(request)
+        assert request.model_dump()["callbackSecret"] == _CALLBACK_SECRET
 
     def test_exec_stream_sends_callback(self) -> None:
         api = _Api()

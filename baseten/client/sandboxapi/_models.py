@@ -318,6 +318,7 @@ class ProcessRequest(BaseModel):
     callbackSecret: Annotated[
         str | None,
         Field(
+            repr=False,
             description='Key the webhook is signed with (HMAC-SHA256 of the raw body, sent as "X-BASETEN-SIGNATURE: v1=<hex>"). At least 32 characters; required with callbackUrl. Never returned by the API.',
             examples=["a-random-secret-of-at-least-32-chars"],
         ),

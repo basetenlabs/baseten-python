@@ -144,6 +144,13 @@ def test_rejects_stale_or_future_timestamp(offset: int) -> None:
         b"[]",
         json.dumps({"type": "process.started"}).encode(),
         _body(exitCode="x"),
+        # Fractional, so not truncated to another exit code.
+        _body(exitCode=3.7),
+        _body(exitCode=True),
+        _body(sandbox={"name": "x"}),
+        _body(pid=42),
+        _body(completedAt=1),
+        _body(timestamp="1800000000"),
         _body(startedAt="yesterday"),
         json.dumps({"type": "process.exited"}).encode(),
     ],
