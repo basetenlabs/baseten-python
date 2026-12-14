@@ -25,8 +25,10 @@ jobs:
           persist-credentials: false
 
       - uses: chainguard-actions/astral-sh-setup-uv@d074662c6bd48040f94d5f5eeae1479d285f0177 # v10.3.3
+        with:
+          version: "0.13.14" # a known uv, not the newest release
 
-      - run: uv sync
+      - run: uv sync --locked
 
       - name: Generate docs
         run: uv run poe generate-docs
