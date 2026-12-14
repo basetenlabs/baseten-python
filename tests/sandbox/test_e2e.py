@@ -1429,13 +1429,21 @@ http.server.ThreadingHTTPServer(("0.0.0.0", {port}), Handler).serve_forever()
 """
 
 
+# Bound on each HTTP read in the webhook test, and on the wait for the webhook
+# to arrive, which has taken about a second. Together they keep a stall well
+# inside the 120s test timeout.
+_WEBHOOK_READ_TIMEOUT = 30
+_WEBHOOK_DELIVERY_WAIT = 30
+
+
 # A process in one sandbox posts its exit webhook to a receiver in another,
 # through a public preview, so the webhook takes the real network path. Runs on
 # the sync client only, since it creates a sandbox of its own.
-def test_process_exit_webhook_between_sandboxes(
-    sync_client: SandboxClient, shared: _Shared
-) -> None:
-    receiver = sync_client.get(info=shared.info)
+def test_process_exit_webhook_between_sandboxes(shared: _Shared) -> None:
+    # A client of its own, whose reads give up well within the test timeout,
+    # so a stalled call fails with the request it stalled on.
+    client = _client(read_timeout=_WEBHOOK_READ_TIMEOUT)
+    receiver = client.get(info=shared.info)
     directory = f"/tmp/e2e-webhook/{_unique()}"
     server, preview, process = _unique(), _unique(), _unique()
     sender_name = _unique()
@@ -1458,9 +1466,7 @@ def test_process_exit_webhook_between_sandboxes(
                 wait_for_ports=[port],
             )
             url = receiver.previews.create(port=port, name=preview, public=True).url
-            sender = sync_client.create(
-                name=sender_name, region=_REGION, labels=_LABELS
-            )
+            sender = client.create(name=sender_name, region=_REGION, labels=_LABELS)
             sender.process.exec(
                 command="exit 3",
                 name=process,
@@ -1471,14 +1477,19 @@ def test_process_exit_webhook_between_sandboxes(
             # The sandbox sends the webhook once the process ends, and the
             # preview may take a moment to start serving, which the sandbox
             # retries through.
-            deadline = time.monotonic() + 60
+            deadline = time.monotonic() + _WEBHOOK_DELIVERY_WAIT
             while True:
                 try:
                     body = receiver.fs.read_bytes(path=f"{directory}/body")
                     break
                 except SandboxAPIError as err:
-                    if err.status != 404 or time.monotonic() > deadline:
+                    if err.status != 404:
                         raise
+                if time.monotonic() > deadline:
+                    pytest.fail(
+                        f"webhook not delivered to {url} within "
+                        f"{_WEBHOOK_DELIVERY_WAIT}s of the process exiting"
+                    )
                 time.sleep(1)
             signature = receiver.fs.read(path=f"{directory}/signature")
 
@@ -1510,10 +1521,13 @@ def test_process_exit_webhook_between_sandboxes(
             with contextlib.suppress(Exception):
                 receiver.process.kill(identifier=server)
             try:
-                sync_client.delete(name=sender_name)
+                client.delete(name=sender_name)
             except SandboxAPIError as err:
                 if err.status != 404:
                     print(f"cleanup of sandbox {sender_name} failed: {err!r}")
+            except httpx.HTTPError as err:
+                print(f"cleanup of sandbox {sender_name} failed: {err!r}")
+            client.close()
 
 
 def _rejected(status: int, body: str) -> bool:
@@ -1969,14 +1983,18 @@ def _require_env() -> None:
         )
 
 
-def _client() -> SandboxClient:
-    if not DEBUG:
+def _client(read_timeout: float | None = None) -> SandboxClient:
+    # The SDK sets no read timeout, so a stalled response waits for the test
+    # timeout. *read_timeout* bounds each read instead, for tests that can.
+    if not DEBUG and read_timeout is None:
         return SandboxClient(api_key=API_KEY, base_url_override=f"https://api.{DOMAIN}")
     return SandboxClient(
         api_key=API_KEY,
         base_url_override=f"https://api.{DOMAIN}",
         http_client_override=httpx.Client(
-            transport=_DebugTransport(http2=True), timeout=_DEBUG_TIMEOUT
+            transport=_DebugTransport(http2=True) if DEBUG else None,
+            http2=True,
+            timeout=httpx.Timeout(5.0, connect=10.0, read=read_timeout),
         ),
         close_http_client_on_close=True,
     )
