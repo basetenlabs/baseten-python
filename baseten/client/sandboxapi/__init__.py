@@ -70,6 +70,7 @@ from ._models import (
     ProcessLogs,
     ProcessRequest,
     ProcessResponse,
+    ProcessWebhookEvent,
     PutFilesystemMultipartPartParams,
     QuiesceStatus,
     RankedFile,
@@ -81,7 +82,6 @@ from ._models import (
     TunnelConfigRequest,
     UpgradeRequest,
     UpgradeStatus,
-    WebhookEvent,
 )
 
 __all__ = [
@@ -145,6 +145,7 @@ __all__ = [
     "ProcessLogs",
     "ProcessRequest",
     "ProcessResponse",
+    "ProcessWebhookEvent",
     "PutFilesystemMultipartPartParams",
     "QuiesceStatus",
     "RankedFile",
@@ -158,5 +159,4 @@ __all__ = [
     "TunnelConfigRequest",
     "UpgradeRequest",
     "UpgradeStatus",
-    "WebhookEvent",
 ]

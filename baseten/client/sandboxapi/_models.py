@@ -510,12 +510,12 @@ class ProcessExitedEvent(BaseModel):
     ]
 
 
-class WebhookEvent(RootModel[ProcessExitedEvent | dict[str, Any]]):
+class ProcessWebhookEvent(RootModel[ProcessExitedEvent | dict[str, Any]]):
     root: Annotated[
         Annotated[
             ProcessExitedEvent,
             Field(
-                description="Body of any webhook the sandbox sends, discriminated on type.",
+                description="Body of any webhook sent to the callbackUrl of POST /process, discriminated on type.",
                 discriminator="type",
             ),
         ]

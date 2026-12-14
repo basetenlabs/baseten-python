@@ -1482,7 +1482,7 @@ def test_process_exit_webhook_between_sandboxes(
                 time.sleep(1)
             signature = receiver.fs.read(path=f"{directory}/signature")
 
-            event = baseten.client.sandboxapi.WebhookEvent.model_validate_json(
+            event = baseten.client.sandboxapi.ProcessWebhookEvent.model_validate_json(
                 body, strict=True
             )
             assert isinstance(event.root, baseten.client.sandboxapi.ProcessExitedEvent)

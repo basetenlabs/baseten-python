@@ -27,7 +27,7 @@ def verify_webhook_event(
     signature: str | None,
     secret: str,
     max_age: timedelta | None = _DEFAULT_MAX_AGE,
-) -> baseten.client.sandboxapi.WebhookEvent:
+) -> baseten.client.sandboxapi.ProcessWebhookEvent:
     """Check a sandbox webhook's signature and age, then parse it.
 
     Pass the request body exactly as received, before any JSON parsing, since
@@ -62,7 +62,7 @@ def verify_webhook_event(
     if max_age is not None:
         _check_age(payload, max_age)
     try:
-        event = baseten.client.sandboxapi.WebhookEvent.model_validate(
+        event = baseten.client.sandboxapi.ProcessWebhookEvent.model_validate(
             payload, strict=True
         )
     except pydantic.ValidationError as err:
@@ -133,5 +133,5 @@ def _event_types(annotation: Any) -> frozenset[str]:
 
 
 _KNOWN_TYPES = _event_types(
-    baseten.client.sandboxapi.WebhookEvent.model_fields["root"].annotation
+    baseten.client.sandboxapi.ProcessWebhookEvent.model_fields["root"].annotation
 )
