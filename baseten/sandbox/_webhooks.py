@@ -21,7 +21,7 @@ _SIGNATURE_SCHEME = "v1="
 _DEFAULT_MAX_AGE = timedelta(minutes=5)
 
 
-def verify_webhook_event(
+def verify_process_webhook_event(
     *,
     body: bytes | str,
     signature: str | None,
@@ -78,7 +78,7 @@ def verify_webhook_event(
     return event
 
 
-def sign_webhook_event(*, body: bytes | str, secret: str) -> str:
+def sign_process_webhook_event(*, body: bytes | str, secret: str) -> str:
     """Return the signature header value the sandbox sends for *body*.
 
     For tests of a webhook receiver.

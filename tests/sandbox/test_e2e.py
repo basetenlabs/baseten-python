@@ -67,7 +67,7 @@ from baseten.sandbox import (
     SandboxVolumeMount,
     SandboxWebhookError,
     VolumeInfo,
-    verify_webhook_event,
+    verify_process_webhook_event,
 )
 from tests.conftest import cleanup_on_timeout
 
@@ -1508,11 +1508,15 @@ def test_process_exit_webhook_between_sandboxes(shared: _Shared) -> None:
             if not signature:
                 pytest.skip("this environment's sandbox-api predates the header")
             assert (
-                verify_webhook_event(body=body, signature=signature, secret=secret)
+                verify_process_webhook_event(
+                    body=body, signature=signature, secret=secret
+                )
                 == event
             )
             with pytest.raises(SandboxWebhookError):
-                verify_webhook_event(body=body, signature=signature, secret="x" * 64)
+                verify_process_webhook_event(
+                    body=body, signature=signature, secret="x" * 64
+                )
         finally:
             # Cleanup errors are printed rather than raised, so they never hide
             # the test's own failure.

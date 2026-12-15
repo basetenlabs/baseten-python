@@ -127,8 +127,8 @@ from baseten.sandbox._volumes import (
 )
 from baseten.sandbox._webhooks import (
     SANDBOX_WEBHOOK_SIGNATURE_HEADER,
-    sign_webhook_event,
-    verify_webhook_event,
+    sign_process_webhook_event,
+    verify_process_webhook_event,
 )
 
 __all__ = [
@@ -221,6 +221,6 @@ __all__ = [
     "VolumeInfo",
     "VolumeStatus",
     "default_image_ignore_file",
-    "sign_webhook_event",
-    "verify_webhook_event",
+    "sign_process_webhook_event",
+    "verify_process_webhook_event",
 ]
