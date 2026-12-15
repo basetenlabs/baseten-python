@@ -1502,11 +1502,7 @@ def test_process_exit_webhook_between_sandboxes(shared: _Shared) -> None:
                 3,
                 "failed",
             )
-            # TODO: Remove once every environment runs a sandbox-api that
-            # signs with X-BASETEN-SIGNATURE; older ones sign under another
-            # header.
-            if not signature:
-                pytest.skip("this environment's sandbox-api predates the header")
+            assert signature, "webhook has no X-BASETEN-SIGNATURE header"
             assert (
                 verify_process_webhook_event(
                     body=body, signature=signature, secret=secret
