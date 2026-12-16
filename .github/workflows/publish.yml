@@ -63,10 +63,11 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      # Hatchling and its dependencies come from build-constraints.txt, pinned
-      # by hash, not the newest releases on PyPI. Regenerate it with the
-      # command at its top after changing build-requirements.in.
-      - run: uv build --build-constraint build-constraints.txt --require-hashes
+      # Hatchling and its dependencies come from
+      # .github/build/build-constraints.txt, pinned by hash, not the newest
+      # releases on PyPI. Regenerate it with the command at its top after
+      # changing .github/build/build-requirements.in.
+      - run: uv build --build-constraint .github/build/build-constraints.txt --require-hashes
 
       - name: Check the built files
         run: |

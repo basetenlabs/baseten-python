@@ -65,7 +65,7 @@ sequence = [
 exclude = ["scripts/docgen/", "scripts/e2e_test_bootstrap/"]
 
 [build-system]
-# The release build installs the exact, hashed versions in build-constraints.txt.
+# The release build installs the exact, hashed versions in .github/build/build-constraints.txt.
 requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
