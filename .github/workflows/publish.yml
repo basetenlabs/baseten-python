@@ -35,6 +35,7 @@ jobs:
 
       - uses: chainguard-actions/astral-sh-setup-uv@d074662c6bd48040f94d5f5eeae1479d285f0177 # v10.3.3
         with:
+          version: "0.13.14" # a known uv, not the newest release
           enable-cache: false # a release build never restores a cache
 
       # A sanity check against tagging the wrong commit, not a security
@@ -62,7 +63,11 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      - run: uv build
+      # Hatchling and its dependencies come from
+      # .github/build/build-constraints.txt, pinned by hash, not the newest
+      # releases on PyPI. Regenerate it with the command at its top after
+      # changing .github/build/build-requirements.in.
+      - run: uv build --build-constraint .github/build/build-constraints.txt --require-hashes
 
       - name: Check the built files
         run: |
