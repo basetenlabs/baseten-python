@@ -45,15 +45,12 @@ from ._models import (
     CreateChainEnvironmentRequest,
     CreateDeploymentPatchRequest,
     CreateDeploymentPatchResponse,
-    CreatedGridMachineUser,
     CreatedModelDeployment,
     CreateDriveParams,
     CreateDriveRequest,
     CreateEndpointRequest,
     CreateEnvironmentRequest,
     CreateGridConnectionRequest,
-    CreateGridMachineUserAPIKeyRequest,
-    CreateGridMachineUserRequest,
     CreateGridRouteRequest,
     CreateGridTokenRequest,
     CreateGroupRequest,
@@ -81,6 +78,7 @@ from ._models import (
     CreateServiceAccountRequest,
     CreateTeamRequest,
     CreateTeamUserRequest,
+    CreateTelemetryExportConfigRequest,
     CreateTokenRequest,
     CreateTrainingJobRequest,
     CreateTrainingJobResponse,
@@ -91,6 +89,7 @@ from ._models import (
     DeactivateLoopsRunResponse,
     DeactivateLoopsSamplerResponse,
     DeactivateResponse,
+    DeleteAccessRolesParams,
     DeletedAccessTrustRule,
     DeletedIdentityProvider,
     DeleteDriveParams,
@@ -152,7 +151,6 @@ from ._models import (
     GetExploreMetadataParams,
     GetGatewayEventsParams,
     GetGridConnectionsParams,
-    GetGridMachineUsersParams,
     GetGridRouteClassifiersParams,
     GetGridRoutesParams,
     GetGridRoutesUsageParams,
@@ -209,6 +207,7 @@ from ._models import (
     GetTeamsModelsParams,
     GetTeamsParams,
     GetTeamsUsersParams,
+    GetTelemetryExportConfigParams,
     GetTrainingGpuCapacityResponse,
     GetTrainingJobCheckpointFilesResponse,
     GetTrainingJobCheckpointsResponse,
@@ -233,9 +232,6 @@ from ._models import (
     GridConnection,
     GridConnectionsResponse,
     GridConnectionTombstone,
-    GridMachineUser,
-    GridMachineUsersResponse,
-    GridMachineUserTombstone,
     GridRoute,
     GridRouteClassifier,
     GridRouteClassifiersResponse,
@@ -307,6 +303,7 @@ from ._models import (
     PatchLoopsUserConfigResponse,
     PatchTeamTrainingGpuCapacityRequest,
     PatchTeamTrainingGpuCapacityResponse,
+    PatchTelemetryExportConfigRequest,
     PatchVolumeRequest,
     PatchVolumeResponse,
     PredefinedIdentityProviders,
@@ -342,6 +339,7 @@ from ._models import (
     ServiceAccount,
     ServiceAccounts,
     SetLoopsCheckpointTtlRequest,
+    SetTrainingCheckpointTtlPolicyRequest,
     SetTrainingJobCheckpointTtlRequest,
     SetVolumeTagRequest,
     SetVolumeTagResponse,
@@ -360,12 +358,15 @@ from ._models import (
     TeamUser,
     TeamUsers,
     TeamUserTombstone,
+    TelemetryExportConfig,
     TerminateReplicaResponse,
     Token,
     TokenExchangeRequest,
     TokenExchangeResponse,
     ToolCallUsageResponse,
+    TrainingCheckpointTtlPolicy,
     TrainingJobCheckpoint,
+    TrainingJobCheckpointTombstone,
     TrainingJobTombstone,
     TrainingProjectTombstone,
     UpdateAccessRoleRequest,
@@ -385,7 +386,6 @@ from ._models import (
     UpdateEnvironmentRequest,
     UpdateEnvironmentResponse,
     UpdateGridConnectionRequest,
-    UpdateGridMachineUserRequest,
     UpdateGridRouteRequest,
     UpdateGridTeamSettingsRequest,
     UpdateGridUserSettingsRequest,
@@ -636,7 +636,9 @@ class ApiClient:
             ),
         )
 
-    def delete_access_roles(self, *, role_id: str) -> AccessRoleTombstone:
+    def delete_access_roles(
+        self, *, role_id: str, params: DeleteAccessRolesParams | None = None
+    ) -> AccessRoleTombstone:
         """Deletes a custom role"""
         return self._do_json(
             AccessRoleTombstone,
@@ -645,7 +647,7 @@ class ApiClient:
                 path_fmt="/v1/access/roles/{}",
                 path_args=[role_id],
                 body=None,
-                query=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -755,40 +757,6 @@ class ApiClient:
                 method="DELETE",
                 path_fmt="/v1/grid/connections/{}",
                 path_args=[connection_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def delete_grid_machine_users(
-        self, *, machine_user_id: str
-    ) -> GridMachineUserTombstone:
-        """Deletes a machine user"""
-        return self._do_json(
-            GridMachineUserTombstone,
-            _ApiRequest(
-                method="DELETE",
-                path_fmt="/v1/grid/machine_users/{}",
-                path_args=[machine_user_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def delete_grid_machine_users_api_keys(
-        self, *, machine_user_id: str, api_key_prefix: str
-    ) -> APIKeyTombstone:
-        """Revokes a machine user's API key"""
-        return self._do_json(
-            APIKeyTombstone,
-            _ApiRequest(
-                method="DELETE",
-                path_fmt="/v1/grid/machine_users/{}/api_keys/{}",
-                path_args=[machine_user_id, api_key_prefix],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -1180,6 +1148,23 @@ class ApiClient:
                 method="DELETE",
                 path_fmt="/v1/training_projects/{}/jobs/{}",
                 path_args=[training_project_id, training_job_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def delete_training_projects_jobs_checkpoints(
+        self, *, training_project_id: str, training_job_id: str, checkpoint_id: str
+    ) -> TrainingJobCheckpointTombstone:
+        """Deletes a training job checkpoint"""
+        return self._do_json(
+            TrainingJobCheckpointTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/training_projects/{}/jobs/{}/checkpoints/{}",
+                path_args=[training_project_id, training_job_id, checkpoint_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -1860,55 +1845,6 @@ class ApiClient:
                 method="GET",
                 path_fmt="/v1/grid/connections/{}",
                 path_args=[connection_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def get_grid_machine_users(
-        self, *, params: GetGridMachineUsersParams | None = None
-    ) -> GridMachineUsersResponse:
-        """Lists machine users"""
-        return self._do_json(
-            GridMachineUsersResponse,
-            _ApiRequest(
-                method="GET",
-                path_fmt="/v1/grid/machine_users",
-                path_args=[],
-                body=None,
-                query=params,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def get_grid_machine_users_api_keys(self, *, machine_user_id: str) -> APIKeys:
-        """Lists a machine user's API keys"""
-        return self._do_json(
-            APIKeys,
-            _ApiRequest(
-                method="GET",
-                path_fmt="/v1/grid/machine_users/{}/api_keys",
-                path_args=[machine_user_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def get_grid_machine_users_machine_user_id(
-        self, *, machine_user_id: str
-    ) -> GridMachineUser:
-        """Gets a machine user"""
-        return self._do_json(
-            GridMachineUser,
-            _ApiRequest(
-                method="GET",
-                path_fmt="/v1/grid/machine_users/{}",
-                path_args=[machine_user_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -3326,6 +3262,23 @@ class ApiClient:
             ),
         )
 
+    def get_telemetry_export_config(
+        self, *, params: GetTelemetryExportConfigParams | None = None
+    ) -> TelemetryExportConfig:
+        """Gets the telemetry export configuration"""
+        return self._do_json(
+            TelemetryExportConfig,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/telemetry_export_config",
+                path_args=[],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_training_capacity(self) -> GetTrainingGpuCapacityResponse:
         """Gets training GPU capacity"""
         return self._do_json(
@@ -3333,6 +3286,21 @@ class ApiClient:
             _ApiRequest(
                 method="GET",
                 path_fmt="/v1/training/capacity",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_training_checkpoint_ttl_policy(self) -> TrainingCheckpointTtlPolicy:
+        """Gets the organization's checkpoint TTL policy"""
+        return self._do_json(
+            TrainingCheckpointTtlPolicy,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/training/checkpoint_ttl_policy",
                 path_args=[],
                 body=None,
                 query=None,
@@ -4058,23 +4026,6 @@ class ApiClient:
             ),
         )
 
-    def patch_grid_machine_users(
-        self, *, machine_user_id: str, request: UpdateGridMachineUserRequest
-    ) -> GridMachineUser:
-        """Updates a machine user"""
-        return self._do_json(
-            GridMachineUser,
-            _ApiRequest(
-                method="PATCH",
-                path_fmt="/v1/grid/machine_users/{}",
-                path_args=[machine_user_id],
-                body=request,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
     def patch_grid_routes(
         self, *, route_id: str, request: UpdateGridRouteRequest
     ) -> GridRoute:
@@ -4378,6 +4329,23 @@ class ApiClient:
                 method="PATCH",
                 path_fmt="/v1/teams/{}/users/{}",
                 path_args=[team_id, user_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def patch_telemetry_export_config(
+        self, *, id: str, request: PatchTelemetryExportConfigRequest
+    ) -> TelemetryExportConfig:
+        """Partially updates a telemetry export configuration"""
+        return self._do_json(
+            TelemetryExportConfig,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/telemetry_export_config/{}",
+                path_args=[id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -4757,40 +4725,6 @@ class ApiClient:
                 method="POST",
                 path_fmt="/v1/grid/connections",
                 path_args=[],
-                body=request,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def post_grid_machine_users(
-        self, *, request: CreateGridMachineUserRequest
-    ) -> CreatedGridMachineUser:
-        """Creates a machine user"""
-        return self._do_json(
-            CreatedGridMachineUser,
-            _ApiRequest(
-                method="POST",
-                path_fmt="/v1/grid/machine_users",
-                path_args=[],
-                body=request,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    def post_grid_machine_users_api_keys(
-        self, *, machine_user_id: str, request: CreateGridMachineUserAPIKeyRequest
-    ) -> APIKey:
-        """Creates an API key for a machine user"""
-        return self._do_json(
-            APIKey,
-            _ApiRequest(
-                method="POST",
-                path_fmt="/v1/grid/machine_users/{}/api_keys",
-                path_args=[machine_user_id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -5760,6 +5694,23 @@ class ApiClient:
             ),
         )
 
+    def post_telemetry_export_config(
+        self, *, request: CreateTelemetryExportConfigRequest
+    ) -> TelemetryExportConfig:
+        """Creates a telemetry export configuration"""
+        return self._do_json(
+            TelemetryExportConfig,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/telemetry_export_config",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def post_token(self, *, request: CreateTokenRequest) -> Token:
         """Creates a sandbox or drive access token"""
         return self._do_json(
@@ -6040,6 +5991,23 @@ class ApiClient:
                 method="PUT",
                 path_fmt="/v1/loops/checkpoints/{}/ttl",
                 path_args=[checkpoint_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def put_training_checkpoint_ttl_policy(
+        self, *, request: SetTrainingCheckpointTtlPolicyRequest
+    ) -> TrainingCheckpointTtlPolicy:
+        """Sets the organization's checkpoint TTL policy"""
+        return self._do_json(
+            TrainingCheckpointTtlPolicy,
+            _ApiRequest(
+                method="PUT",
+                path_fmt="/v1/training/checkpoint_ttl_policy",
+                path_args=[],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -6415,7 +6383,9 @@ class AsyncApiClient:
             ),
         )
 
-    async def delete_access_roles(self, *, role_id: str) -> AccessRoleTombstone:
+    async def delete_access_roles(
+        self, *, role_id: str, params: DeleteAccessRolesParams | None = None
+    ) -> AccessRoleTombstone:
         """Deletes a custom role"""
         return await self._do_json(
             AccessRoleTombstone,
@@ -6424,7 +6394,7 @@ class AsyncApiClient:
                 path_fmt="/v1/access/roles/{}",
                 path_args=[role_id],
                 body=None,
-                query=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -6536,40 +6506,6 @@ class AsyncApiClient:
                 method="DELETE",
                 path_fmt="/v1/grid/connections/{}",
                 path_args=[connection_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def delete_grid_machine_users(
-        self, *, machine_user_id: str
-    ) -> GridMachineUserTombstone:
-        """Deletes a machine user"""
-        return await self._do_json(
-            GridMachineUserTombstone,
-            _ApiRequest(
-                method="DELETE",
-                path_fmt="/v1/grid/machine_users/{}",
-                path_args=[machine_user_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def delete_grid_machine_users_api_keys(
-        self, *, machine_user_id: str, api_key_prefix: str
-    ) -> APIKeyTombstone:
-        """Revokes a machine user's API key"""
-        return await self._do_json(
-            APIKeyTombstone,
-            _ApiRequest(
-                method="DELETE",
-                path_fmt="/v1/grid/machine_users/{}/api_keys/{}",
-                path_args=[machine_user_id, api_key_prefix],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -6963,6 +6899,23 @@ class AsyncApiClient:
                 method="DELETE",
                 path_fmt="/v1/training_projects/{}/jobs/{}",
                 path_args=[training_project_id, training_job_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def delete_training_projects_jobs_checkpoints(
+        self, *, training_project_id: str, training_job_id: str, checkpoint_id: str
+    ) -> TrainingJobCheckpointTombstone:
+        """Deletes a training job checkpoint"""
+        return await self._do_json(
+            TrainingJobCheckpointTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/training_projects/{}/jobs/{}/checkpoints/{}",
+                path_args=[training_project_id, training_job_id, checkpoint_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -7649,55 +7602,6 @@ class AsyncApiClient:
                 method="GET",
                 path_fmt="/v1/grid/connections/{}",
                 path_args=[connection_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def get_grid_machine_users(
-        self, *, params: GetGridMachineUsersParams | None = None
-    ) -> GridMachineUsersResponse:
-        """Lists machine users"""
-        return await self._do_json(
-            GridMachineUsersResponse,
-            _ApiRequest(
-                method="GET",
-                path_fmt="/v1/grid/machine_users",
-                path_args=[],
-                body=None,
-                query=params,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def get_grid_machine_users_api_keys(self, *, machine_user_id: str) -> APIKeys:
-        """Lists a machine user's API keys"""
-        return await self._do_json(
-            APIKeys,
-            _ApiRequest(
-                method="GET",
-                path_fmt="/v1/grid/machine_users/{}/api_keys",
-                path_args=[machine_user_id],
-                body=None,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def get_grid_machine_users_machine_user_id(
-        self, *, machine_user_id: str
-    ) -> GridMachineUser:
-        """Gets a machine user"""
-        return await self._do_json(
-            GridMachineUser,
-            _ApiRequest(
-                method="GET",
-                path_fmt="/v1/grid/machine_users/{}",
-                path_args=[machine_user_id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -9115,6 +9019,23 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_telemetry_export_config(
+        self, *, params: GetTelemetryExportConfigParams | None = None
+    ) -> TelemetryExportConfig:
+        """Gets the telemetry export configuration"""
+        return await self._do_json(
+            TelemetryExportConfig,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/telemetry_export_config",
+                path_args=[],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_training_capacity(self) -> GetTrainingGpuCapacityResponse:
         """Gets training GPU capacity"""
         return await self._do_json(
@@ -9122,6 +9043,21 @@ class AsyncApiClient:
             _ApiRequest(
                 method="GET",
                 path_fmt="/v1/training/capacity",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_training_checkpoint_ttl_policy(self) -> TrainingCheckpointTtlPolicy:
+        """Gets the organization's checkpoint TTL policy"""
+        return await self._do_json(
+            TrainingCheckpointTtlPolicy,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/training/checkpoint_ttl_policy",
                 path_args=[],
                 body=None,
                 query=None,
@@ -9849,23 +9785,6 @@ class AsyncApiClient:
             ),
         )
 
-    async def patch_grid_machine_users(
-        self, *, machine_user_id: str, request: UpdateGridMachineUserRequest
-    ) -> GridMachineUser:
-        """Updates a machine user"""
-        return await self._do_json(
-            GridMachineUser,
-            _ApiRequest(
-                method="PATCH",
-                path_fmt="/v1/grid/machine_users/{}",
-                path_args=[machine_user_id],
-                body=request,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
     async def patch_grid_routes(
         self, *, route_id: str, request: UpdateGridRouteRequest
     ) -> GridRoute:
@@ -10171,6 +10090,23 @@ class AsyncApiClient:
                 method="PATCH",
                 path_fmt="/v1/teams/{}/users/{}",
                 path_args=[team_id, user_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def patch_telemetry_export_config(
+        self, *, id: str, request: PatchTelemetryExportConfigRequest
+    ) -> TelemetryExportConfig:
+        """Partially updates a telemetry export configuration"""
+        return await self._do_json(
+            TelemetryExportConfig,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/telemetry_export_config/{}",
+                path_args=[id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -10554,40 +10490,6 @@ class AsyncApiClient:
                 method="POST",
                 path_fmt="/v1/grid/connections",
                 path_args=[],
-                body=request,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def post_grid_machine_users(
-        self, *, request: CreateGridMachineUserRequest
-    ) -> CreatedGridMachineUser:
-        """Creates a machine user"""
-        return await self._do_json(
-            CreatedGridMachineUser,
-            _ApiRequest(
-                method="POST",
-                path_fmt="/v1/grid/machine_users",
-                path_args=[],
-                body=request,
-                query=None,
-                success_codes=[200],
-                error_codes=None,
-            ),
-        )
-
-    async def post_grid_machine_users_api_keys(
-        self, *, machine_user_id: str, request: CreateGridMachineUserAPIKeyRequest
-    ) -> APIKey:
-        """Creates an API key for a machine user"""
-        return await self._do_json(
-            APIKey,
-            _ApiRequest(
-                method="POST",
-                path_fmt="/v1/grid/machine_users/{}/api_keys",
-                path_args=[machine_user_id],
                 body=request,
                 query=None,
                 success_codes=[200],
@@ -11565,6 +11467,23 @@ class AsyncApiClient:
             ),
         )
 
+    async def post_telemetry_export_config(
+        self, *, request: CreateTelemetryExportConfigRequest
+    ) -> TelemetryExportConfig:
+        """Creates a telemetry export configuration"""
+        return await self._do_json(
+            TelemetryExportConfig,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/telemetry_export_config",
+                path_args=[],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def post_token(self, *, request: CreateTokenRequest) -> Token:
         """Creates a sandbox or drive access token"""
         return await self._do_json(
@@ -11847,6 +11766,23 @@ class AsyncApiClient:
                 method="PUT",
                 path_fmt="/v1/loops/checkpoints/{}/ttl",
                 path_args=[checkpoint_id],
+                body=request,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def put_training_checkpoint_ttl_policy(
+        self, *, request: SetTrainingCheckpointTtlPolicyRequest
+    ) -> TrainingCheckpointTtlPolicy:
+        """Sets the organization's checkpoint TTL policy"""
+        return await self._do_json(
+            TrainingCheckpointTtlPolicy,
+            _ApiRequest(
+                method="PUT",
+                path_fmt="/v1/training/checkpoint_ttl_policy",
+                path_args=[],
                 body=request,
                 query=None,
                 success_codes=[200],

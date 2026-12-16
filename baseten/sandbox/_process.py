@@ -174,6 +174,8 @@ class SandboxProcess:
         restart_on_failure: bool | None = None,
         stdin: bool | None = None,
         wait_for_ports: Sequence[int] | None = None,
+        callback_url: str | None = None,
+        callback_secret: str | None = None,
     ) -> SandboxProcessInfo:
         """Start a command.
 
@@ -198,6 +200,12 @@ class SandboxProcess:
                 reads end of file.
             wait_for_ports: Ports the process must be listening on before
                 the call returns.
+            callback_url: URL the sandbox POSTs a signed ``process.exited``
+                webhook to when the process ends for good, not when it is
+                restarted after a failure. Requires *callback_secret*. Parse
+                and check it with :func:`verify_process_webhook_event`.
+            callback_secret: Key the webhook is signed with, at least 32
+                characters. Never returned by the API.
         """
         # Not retried, since a command may have side effects even when its
         # response is lost.
@@ -215,6 +223,8 @@ class SandboxProcess:
                     restart_on_failure=restart_on_failure,
                     stdin=stdin,
                     wait_for_ports=wait_for_ports,
+                    callback_url=callback_url,
+                    callback_secret=callback_secret,
                 )
             )
         return process_info_from_api(process)
@@ -232,6 +242,8 @@ class SandboxProcess:
         restart_on_failure: bool | None = None,
         stdin: bool | None = None,
         wait_for_ports: Sequence[int] | None = None,
+        callback_url: str | None = None,
+        callback_secret: str | None = None,
     ) -> SandboxStream[SandboxProcessExecEvent]:
         """Run a command, streaming its output as it arrives and then its exit.
 
@@ -256,6 +268,12 @@ class SandboxProcess:
                 reads end of file.
             wait_for_ports: Ports the process must be listening on before
                 output starts.
+            callback_url: URL the sandbox POSTs a signed ``process.exited``
+                webhook to when the process ends for good, not when it is
+                restarted after a failure. Requires *callback_secret*. Parse
+                and check it with :func:`verify_process_webhook_event`.
+            callback_secret: Key the webhook is signed with, at least 32
+                characters. Never returned by the API.
         """
         with self._context.api() as api:
             response = api.post_process_raw(
@@ -272,6 +290,8 @@ class SandboxProcess:
                     restart_on_failure=restart_on_failure,
                     stdin=stdin,
                     wait_for_ports=wait_for_ports,
+                    callback_url=callback_url,
+                    callback_secret=callback_secret,
                 ),
             )
         return SandboxStream(response, _exec_events)
@@ -444,6 +464,8 @@ class AsyncSandboxProcess:
         restart_on_failure: bool | None = None,
         stdin: bool | None = None,
         wait_for_ports: Sequence[int] | None = None,
+        callback_url: str | None = None,
+        callback_secret: str | None = None,
     ) -> SandboxProcessInfo:
         """Start a command. As :meth:`SandboxProcess.exec`."""
         with self._context.api() as api:
@@ -460,6 +482,8 @@ class AsyncSandboxProcess:
                     restart_on_failure=restart_on_failure,
                     stdin=stdin,
                     wait_for_ports=wait_for_ports,
+                    callback_url=callback_url,
+                    callback_secret=callback_secret,
                 )
             )
         return process_info_from_api(process)
@@ -477,6 +501,8 @@ class AsyncSandboxProcess:
         restart_on_failure: bool | None = None,
         stdin: bool | None = None,
         wait_for_ports: Sequence[int] | None = None,
+        callback_url: str | None = None,
+        callback_secret: str | None = None,
     ) -> AsyncSandboxStream[SandboxProcessExecEvent]:
         """Run a command, streaming its output. As :meth:`SandboxProcess.exec_stream`."""
         with self._context.api() as api:
@@ -494,6 +520,8 @@ class AsyncSandboxProcess:
                     restart_on_failure=restart_on_failure,
                     stdin=stdin,
                     wait_for_ports=wait_for_ports,
+                    callback_url=callback_url,
+                    callback_secret=callback_secret,
                 ),
             )
         return AsyncSandboxStream(response, _exec_events_async)
@@ -627,6 +655,8 @@ def _process_request(
     restart_on_failure: bool | None,
     stdin: bool | None,
     wait_for_ports: Sequence[int] | None,
+    callback_url: str | None,
+    callback_secret: str | None,
 ) -> baseten.client.sandboxapi.ProcessRequest:
     """Build the execution API request to run a command."""
     return baseten.client.sandboxapi.ProcessRequest(
@@ -643,6 +673,8 @@ def _process_request(
             restartOnFailure=restart_on_failure,
             stdin=stdin,
             waitForPorts=None if wait_for_ports is None else [*wait_for_ports],
+            callbackUrl=callback_url,
+            callbackSecret=callback_secret,
         ),
     )
 

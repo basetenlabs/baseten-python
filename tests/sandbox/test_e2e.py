@@ -43,6 +43,7 @@ import pydantic
 import pytest
 import pytest_asyncio
 
+import baseten.client.sandboxapi
 from baseten.client import DriveInfo, ManagementClient
 from baseten.client.managementapi import ResponseError
 from baseten.sandbox import (
@@ -64,7 +65,9 @@ from baseten.sandbox import (
     SandboxProcessExecEventOutput,
     SandboxProcessWaitTimeoutError,
     SandboxVolumeMount,
+    SandboxWebhookError,
     VolumeInfo,
+    verify_process_webhook_event,
 )
 from tests.conftest import cleanup_on_timeout
 
@@ -1407,6 +1410,126 @@ async def test_previews(sandbox: Sandbox | AsyncSandbox) -> None:
         await _kill_quietly(sandbox, server)
 
 
+# Stores the last POST's body and signature header under the directory it is
+# formatted with, the body last and renamed into place, so a reader that sees
+# the body also sees its signature. Formatted with the port and directory.
+_WEBHOOK_RECEIVER = """import http.server, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        with open("{directory}/signature", "w") as f:
+            f.write(self.headers.get("X-BASETEN-SIGNATURE", ""))
+        with open("{directory}/body.tmp", "wb") as f:
+            f.write(body)
+        os.rename("{directory}/body.tmp", "{directory}/body")
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+http.server.ThreadingHTTPServer(("0.0.0.0", {port}), Handler).serve_forever()
+"""
+
+
+# Bound on each HTTP read in the webhook test, and on the wait for the webhook
+# to arrive, which has taken about a second. Together they keep a stall well
+# inside the 120s test timeout.
+_WEBHOOK_READ_TIMEOUT = 30
+_WEBHOOK_DELIVERY_WAIT = 30
+
+
+# A process in one sandbox posts its exit webhook to a receiver in another,
+# through a public preview, so the webhook takes the real network path. Runs on
+# the sync client only, since it creates a sandbox of its own.
+def test_process_exit_webhook_between_sandboxes(shared: _Shared) -> None:
+    # A client of its own, whose reads give up well within the test timeout,
+    # so a stalled call fails with the request it stalled on.
+    client = _client(read_timeout=_WEBHOOK_READ_TIMEOUT)
+    receiver = client.get(info=shared.info)
+    directory = f"/tmp/e2e-webhook/{_unique()}"
+    server, preview, process = _unique(), _unique(), _unique()
+    sender_name = _unique()
+    secret = secrets.token_hex(32)
+    port = 8125
+    print(f"webhook sender sandbox {sender_name}")
+    script = _WEBHOOK_RECEIVER.replace("{port}", str(port)).replace(
+        "{directory}", directory
+    )
+    with _delete_on_timeout(
+        lambda timeout_client: timeout_client.delete(name=sender_name)
+    ):
+        try:
+            receiver.fs.mkdir(path=directory)
+            receiver.fs.write(path=f"{directory}/server.py", content=script)
+            receiver.process.exec(
+                command="python3 server.py",
+                working_dir=directory,
+                name=server,
+                wait_for_ports=[port],
+            )
+            url = receiver.previews.create(port=port, name=preview, public=True).url
+            sender = client.create(name=sender_name, region=_REGION, labels=_LABELS)
+            sender.process.exec(
+                command="exit 3",
+                name=process,
+                callback_url=url,
+                callback_secret=secret,
+                wait_for_completion=True,
+            )
+            # The sandbox sends the webhook once the process ends, and the
+            # preview may take a moment to start serving, which the sandbox
+            # retries through.
+            deadline = time.monotonic() + _WEBHOOK_DELIVERY_WAIT
+            while True:
+                try:
+                    body = receiver.fs.read_bytes(path=f"{directory}/body")
+                    break
+                except SandboxAPIError as err:
+                    if err.status != 404:
+                        raise
+                if time.monotonic() > deadline:
+                    pytest.fail(
+                        f"webhook not delivered to {url} within "
+                        f"{_WEBHOOK_DELIVERY_WAIT}s of the process exiting"
+                    )
+                time.sleep(1)
+            signature = receiver.fs.read(path=f"{directory}/signature")
+
+            event = baseten.client.sandboxapi.ProcessWebhookEvent.model_validate_json(
+                body, strict=True
+            )
+            assert isinstance(event.root, baseten.client.sandboxapi.ProcessExitedEvent)
+            assert (event.root.name, event.root.exitCode, event.root.status) == (
+                process,
+                3,
+                "failed",
+            )
+            assert signature, "webhook has no X-BASETEN-SIGNATURE header"
+            assert (
+                verify_process_webhook_event(
+                    body=body, signature=signature, secret=secret
+                )
+                == event
+            )
+            with pytest.raises(SandboxWebhookError):
+                verify_process_webhook_event(
+                    body=body, signature=signature, secret="x" * 64
+                )
+        finally:
+            # Cleanup errors are printed rather than raised, so they never hide
+            # the test's own failure.
+            with contextlib.suppress(Exception):
+                receiver.previews.delete(name=preview)
+            with contextlib.suppress(Exception):
+                receiver.process.kill(identifier=server)
+            try:
+                client.delete(name=sender_name)
+            except SandboxAPIError as err:
+                if err.status != 404:
+                    print(f"cleanup of sandbox {sender_name} failed: {err!r}")
+            except httpx.HTTPError as err:
+                print(f"cleanup of sandbox {sender_name} failed: {err!r}")
+            client.close()
+
+
 def _rejected(status: int, body: str) -> bool:
     return status in (401, 403)
 
@@ -1860,14 +1983,18 @@ def _require_env() -> None:
         )
 
 
-def _client() -> SandboxClient:
-    if not DEBUG:
+def _client(read_timeout: float | None = None) -> SandboxClient:
+    # The SDK sets no read timeout, so a stalled response waits for the test
+    # timeout. *read_timeout* bounds each read instead, for tests that can.
+    if not DEBUG and read_timeout is None:
         return SandboxClient(api_key=API_KEY, base_url_override=f"https://api.{DOMAIN}")
     return SandboxClient(
         api_key=API_KEY,
         base_url_override=f"https://api.{DOMAIN}",
         http_client_override=httpx.Client(
-            transport=_DebugTransport(http2=True), timeout=_DEBUG_TIMEOUT
+            transport=_DebugTransport(http2=True) if DEBUG else None,
+            http2=True,
+            timeout=httpx.Timeout(5.0, connect=10.0, read=read_timeout),
         ),
         close_http_client_on_close=True,
     )

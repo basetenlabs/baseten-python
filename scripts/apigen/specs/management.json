@@ -15,6 +15,131 @@
         }
     ],
     "paths": {
+        "/v1/telemetry_export_config": {
+            "get": {
+                "summary": "Gets the telemetry export configuration",
+                "x-codeSamples": [
+                    {
+                        "lang": "bash",
+                        "source": "curl --request GET \\\n--url https://api.baseten.co/v1/telemetry_export_config \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
+                    },
+                    {
+                        "lang": "python",
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/telemetry_export_config\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    params={}\n)\n\nprint(response.text)"
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "export_type",
+                        "in": "query",
+                        "required": false,
+                        "description": "Kind of telemetry export configuration to get",
+                        "schema": {
+                            "default": "logs",
+                            "enum": [
+                                "logs",
+                                "metrics",
+                                "genai_traces"
+                            ],
+                            "title": "Export Type",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryExportConfigV1"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-stability": "unstable"
+            },
+            "post": {
+                "summary": "Creates a telemetry export configuration",
+                "x-codeSamples": [
+                    {
+                        "lang": "bash",
+                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/telemetry_export_config \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"endpoint\": \"https://otel.example.com:4318\",\n  \"auth_header_name\": \"DD-API-KEY\",\n  \"auth_header_value\": \"my-api-key-123\",\n  \"additional_headers\": null,\n  \"enabled\": null\n}'"
+                    },
+                    {
+                        "lang": "python",
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/telemetry_export_config\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'endpoint': 'https://otel.example.com:4318', 'auth_header_name': 'DD-API-KEY', 'auth_header_value': 'my-api-key-123', 'additional_headers': None, 'enabled': None}\n)\n\nprint(response.text)"
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTelemetryExportConfigRequestV1"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryExportConfigV1"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-stability": "unstable"
+            }
+        },
+        "/v1/telemetry_export_config/{id}": {
+            "patch": {
+                "summary": "Partially updates a telemetry export configuration",
+                "x-codeSamples": [
+                    {
+                        "lang": "bash",
+                        "source": "curl --request PATCH \\\n--url https://api.baseten.co/v1/telemetry_export_config/{id} \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"endpoint\": \"https://otel.example.com:4318\",\n  \"protocol\": null,\n  \"metrics_temporality\": null,\n  \"auth_header_name\": \"DD-API-KEY\",\n  \"auth_header_value\": \"my-api-key-123\",\n  \"additional_headers\": null,\n  \"enabled\": null\n}'"
+                    },
+                    {
+                        "lang": "python",
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/telemetry_export_config/{id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"PATCH\",\n    url,\n    headers=headers,\n    json={'endpoint': 'https://otel.example.com:4318', 'protocol': None, 'metrics_temporality': None, 'auth_header_name': 'DD-API-KEY', 'auth_header_value': 'my-api-key-123', 'additional_headers': None, 'enabled': None}\n)\n\nprint(response.text)"
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchTelemetryExportConfigRequestV1"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TelemetryExportConfigV1"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-stability": "unstable"
+            },
+            "parameters": [
+                {
+                    "$ref": "#/components/parameters/id"
+                }
+            ]
+        },
         "/v1/volumes": {
             "get": {
                 "summary": "Gets the volumes in a namespace",
@@ -1347,7 +1472,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'name': 'ml-platform', 'icon': '\ud83d\ude80'}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Creates a team. Requires an organization admin, who has access to the new team without being added to it. By default, an organization can have up to 25 teams; contact support to raise the limit. Creating a team past the limit returns 403. Creating a team isn't idempotent: if a request times out, look the team up by name before retrying.",
+                "description": "Creates a team. Requires an organization admin, who has access to the new team without being added to it. Returns 409 when the organization doesn't have teams enabled; contact support to enable them. By default, an organization can have up to 25 teams; contact support to raise the limit. Creating a team past the limit returns 403. Creating a team isn't idempotent: if a request times out, look the team up by name before retrying.",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -1369,8 +1494,7 @@
                             }
                         }
                     }
-                },
-                "x-stability": "unstable"
+                }
             }
         },
         "/v1/teams/{team_id}": {
@@ -1398,8 +1522,7 @@
                             }
                         }
                     }
-                },
-                "x-stability": "unstable"
+                }
             },
             "parameters": [
                 {
@@ -1466,8 +1589,7 @@
                             }
                         }
                     }
-                },
-                "x-stability": "unstable"
+                }
             }
         },
         "/v1/teams/{team_id}/users": {
@@ -1483,7 +1605,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/users\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    params={'cursor': None}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Lists the users with access to the team and their team roles, including users whose access comes only from a directory group or from being an organization admin. Pass `direct_only=true` to list only users given a team role. Service accounts and invited users aren't listed. Needs `team.read` on the team; without it, returns 404. May be deprecated later in favor of another way to look up a team's users.",
+                "description": "Lists users with a standard team role, including users whose access comes only from a directory group or from being an organization admin. For custom-role-only access, see `GET /v1/users/{user_id}/access`. Pass `direct_only=true` to list only users given a team role. Service accounts and invited users aren't listed. Needs `team.read` on the team; without it, returns 404. May be deprecated later in favor of another way to look up a team's users.",
                 "parameters": [
                     {
                         "name": "cursor",
@@ -1520,7 +1642,7 @@
                         "name": "direct_only",
                         "in": "query",
                         "required": false,
-                        "description": "When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin",
+                        "description": "When true, includes direct team memberships and unrestricted direct standard team role assignments in `access_roles`, leaving out users whose access comes only from a directory group or from being an organization admin",
                         "schema": {
                             "default": false,
                             "title": "Direct Only",
@@ -1559,7 +1681,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/users\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'user_id': '4kq2v9p', 'team_role': 'TEAM_VIEWER'}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Gives the user a team role. Returns 409 when the user already has a team role on the team; to change it, update their team role instead. Organization admins have access to every team and can't be given a team role. Requires an organization admin. Temporary; may be removed once fine-grained access control is available.",
+                "description": "Gives the user a team role. Returns 409 when the user already has a team role on the team; to change it, update their team role instead. Organization admins have access to every team and can't be given a team role. In an organization without teams enabled, giving a user `TEAM_ADMIN` on the default team returns 409. Requires an organization admin. Temporary; may be removed once fine-grained access control is available.",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -1598,7 +1720,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/users/{user_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"DELETE\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Removes the team role the user was given, which removes them from the team, and reassigns their models, chains, and training projects in the team to an organization admin. Access through a directory group or from being an organization admin remains. Returns 404 when the user wasn't given a team role. Users can't be removed from the default team. Requires an organization admin. Temporary; may be removed once fine-grained access control is available.",
+                "description": "Removes the team role the user was given, which removes them from the team, and, unless they retain organization admin access, reassigns their models, chains, and training projects in the team to an organization admin. Access through a directory group or from being an organization admin remains. Returns 404 when the user wasn't given a team role. Users can't be removed from the default team. Requires an organization admin. Temporary; may be removed once fine-grained access control is available.",
                 "responses": {
                     "200": {
                         "description": "",
@@ -1633,7 +1755,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/users/{user_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Returns a user's team roles. Returns 404 when the user has no access to the team. Needs `team.read` on the team; without it, returns 404. May be deprecated later in favor of another way to look up a team's users.",
+                "description": "Returns a user's standard team role and, when visible, catalog roles assigned directly across the whole team. A user with only custom roles is available through `GET /v1/users/{user_id}/access`. Returns 404 when the user has no standard role on the team. Needs `team.read` on the team; without it, returns 404. May be deprecated later in favor of another way to look up a team's users.",
                 "responses": {
                     "200": {
                         "description": "",
@@ -1660,7 +1782,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/users/{user_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"PATCH\",\n    url,\n    headers=headers,\n    json={'team_role': 'TEAM_VIEWER'}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Replaces the team role the user was given. Setting the team role they already have changes nothing. Returns 404 when the user wasn't given a team role; to give them one, add them to the team instead. Requires an organization admin. Temporary; may be removed once fine-grained access control is available.",
+                "description": "Replaces the team role the user was given. Setting the team role they already have changes nothing. Returns 404 when the user wasn't given a team role; to give them one, add them to the team instead. In an organization without teams enabled, giving a user `TEAM_ADMIN` on the default team returns 409. Requires an organization admin. Temporary; may be removed once fine-grained access control is available.",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -1917,7 +2039,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/audit_logs\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    params={'cursor': None, 'direction': 'DESC', 'search': None, 'start_epoch_millis': None, 'end_epoch_millis': None}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Returns audit-log entries across the workspace, newest first, covering models, chains, and workspace-level actions. Use the filters to narrow by event type, actor, resource, environment, source, or time window, and the cursor to page. Requires a personal API key; team API keys can't read the workspace audit log. In workspaces with multiple teams, only organization admins can read the workspace audit log.",
+                "description": "Returns audit-log entries across the workspace, newest first, covering models, chains, and workspace-level actions. Use the filters to narrow by event type, actor, resource, environment, source, or time window, and the cursor to page. Requires a personal API key belonging to an organization admin or to a user whose role grants access to the audit log, or the key of a service account whose role grants it. Team API keys can't read the workspace audit log.",
                 "parameters": [
                     {
                         "name": "cursor",
@@ -6906,11 +7028,11 @@
                 "x-codeSamples": [
                     {
                         "lang": "bash",
-                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/training_projects/{training_project_id}/jobs \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"training_job\": {\n    \"bdn\": {},\n    \"image\": {\n      \"base_image\": \"hello-world\",\n      \"docker_auth\": null\n    },\n    \"compute\": {\n      \"node_count\": 1,\n      \"cpu_count\": 1,\n      \"memory\": \"2Gi\",\n      \"accelerator\": {\n        \"accelerator\": \"H100\",\n        \"count\": 2\n      },\n      \"availability_model\": \"spot\"\n    },\n    \"runtime\": {\n      \"start_commands\": [\n        \"python main.py\"\n      ],\n      \"environment_variables\": {\n        \"API_KEY\": \"your_api_key_here\",\n        \"PATH\": \"/usr/bin\"\n      },\n      \"enable_cache\": true,\n      \"cache_config\": {\n        \"enable_legacy_hf_mount\": true,\n        \"enabled\": true,\n        \"mount_base_path\": \"/root/.cache\",\n        \"persistent_home\": false,\n        \"require_cache_affinity\": true\n      },\n      \"checkpointing_config\": {\n        \"enabled\": true,\n        \"checkpoint_path\": \"/mnt/ckpts\",\n        \"volume_size_gib\": 10\n      },\n      \"load_checkpoint_config\": null\n    },\n    \"name\": \"gpt-oss-job\",\n    \"truss_user_env\": null,\n    \"interactive_session\": null,\n    \"weights\": [\n      {\n        \"allow_patterns\": null,\n        \"auth\": null,\n        \"auth_secret_name\": null,\n        \"ignore_patterns\": null,\n        \"mount_location\": \"/app/models/base\",\n        \"source\": \"hf://meta-llama/Llama-3-8B@main\"\n      }\n    ],\n    \"enable_baseten_workdir\": false,\n    \"priority\": 0\n  }\n}'"
+                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/training_projects/{training_project_id}/jobs \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"training_job\": {\n    \"bdn\": {},\n    \"image\": {\n      \"base_image\": \"hello-world\",\n      \"docker_auth\": null\n    },\n    \"compute\": {\n      \"node_count\": 1,\n      \"cpu_count\": 1,\n      \"memory\": \"2Gi\",\n      \"accelerator\": {\n        \"accelerator\": \"H100\",\n        \"count\": 2\n      },\n      \"availability_model\": \"spot\"\n    },\n    \"runtime\": {\n      \"start_commands\": [\n        \"python main.py\"\n      ],\n      \"environment_variables\": {\n        \"API_KEY\": \"your_api_key_here\",\n        \"PATH\": \"/usr/bin\"\n      },\n      \"enable_cache\": true,\n      \"cache_config\": {\n        \"enable_legacy_hf_mount\": true,\n        \"enabled\": true,\n        \"mount_base_path\": \"/root/.cache\",\n        \"persistent_home\": false,\n        \"require_cache_affinity\": true\n      },\n      \"checkpointing_config\": {\n        \"enabled\": true,\n        \"checkpoint_path\": \"/mnt/ckpts\",\n        \"volume_size_gib\": 10\n      },\n      \"load_checkpoint_config\": null,\n      \"oidc\": {}\n    },\n    \"name\": \"gpt-oss-job\",\n    \"truss_user_env\": null,\n    \"interactive_session\": null,\n    \"weights\": [\n      {\n        \"allow_patterns\": null,\n        \"auth\": null,\n        \"auth_secret_name\": null,\n        \"ignore_patterns\": null,\n        \"mount_location\": \"/app/models/base\",\n        \"source\": \"hf://meta-llama/Llama-3-8B@main\"\n      }\n    ],\n    \"enable_baseten_workdir\": false,\n    \"priority\": 0\n  }\n}'"
                     },
                     {
                         "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/training_projects/{training_project_id}/jobs\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'training_job': {'bdn': {}, 'image': {'base_image': 'hello-world', 'docker_auth': None}, 'compute': {'node_count': 1, 'cpu_count': 1, 'memory': '2Gi', 'accelerator': {'accelerator': 'H100', 'count': 2}, 'availability_model': 'spot'}, 'runtime': {'start_commands': ['python main.py'], 'environment_variables': {'API_KEY': 'your_api_key_here', 'PATH': '/usr/bin'}, 'enable_cache': True, 'cache_config': {'enable_legacy_hf_mount': True, 'enabled': True, 'mount_base_path': '/root/.cache', 'persistent_home': False, 'require_cache_affinity': True}, 'checkpointing_config': {'enabled': True, 'checkpoint_path': '/mnt/ckpts', 'volume_size_gib': 10}, 'load_checkpoint_config': None}, 'name': 'gpt-oss-job', 'truss_user_env': None, 'interactive_session': None, 'weights': [{'allow_patterns': None, 'auth': None, 'auth_secret_name': None, 'ignore_patterns': None, 'mount_location': '/app/models/base', 'source': 'hf://meta-llama/Llama-3-8B@main'}], 'enable_baseten_workdir': False, 'priority': 0}}\n)\n\nprint(response.text)"
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/training_projects/{training_project_id}/jobs\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'training_job': {'bdn': {}, 'image': {'base_image': 'hello-world', 'docker_auth': None}, 'compute': {'node_count': 1, 'cpu_count': 1, 'memory': '2Gi', 'accelerator': {'accelerator': 'H100', 'count': 2}, 'availability_model': 'spot'}, 'runtime': {'start_commands': ['python main.py'], 'environment_variables': {'API_KEY': 'your_api_key_here', 'PATH': '/usr/bin'}, 'enable_cache': True, 'cache_config': {'enable_legacy_hf_mount': True, 'enabled': True, 'mount_base_path': '/root/.cache', 'persistent_home': False, 'require_cache_affinity': True}, 'checkpointing_config': {'enabled': True, 'checkpoint_path': '/mnt/ckpts', 'volume_size_gib': 10}, 'load_checkpoint_config': None, 'oidc': {}}, 'name': 'gpt-oss-job', 'truss_user_env': None, 'interactive_session': None, 'weights': [{'allow_patterns': None, 'auth': None, 'auth_secret_name': None, 'ignore_patterns': None, 'mount_location': '/app/models/base', 'source': 'hf://meta-llama/Llama-3-8B@main'}], 'enable_baseten_workdir': False, 'priority': 0}}\n)\n\nprint(response.text)"
                     }
                 ],
                 "description": "Creates a training job with the specified configuration.",
@@ -7483,6 +7605,46 @@
                 },
                 {
                     "$ref": "#/components/parameters/training_job_id"
+                }
+            ]
+        },
+        "/v1/training_projects/{training_project_id}/jobs/{training_job_id}/checkpoints/{checkpoint_id}": {
+            "delete": {
+                "summary": "Deletes a training job checkpoint",
+                "x-codeSamples": [
+                    {
+                        "lang": "bash",
+                        "source": "curl --request DELETE \\\n--url https://api.baseten.co/v1/training_projects/{training_project_id}/jobs/{training_job_id}/checkpoints/{checkpoint_id} \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
+                    },
+                    {
+                        "lang": "python",
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/training_projects/{training_project_id}/jobs/{training_job_id}/checkpoints/{checkpoint_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"DELETE\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
+                    }
+                ],
+                "description": "Deletes a training job checkpoint and, in the background, its files. It's refused while the checkpoint is deployed, is the base model of a Loops trainer or sampler, is being copied for a deployment, or has its files inside another checkpoint of the job. It's also refused until the job's checkpoint upload is confirmed as finished, about an hour after the job stops.",
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrainingJobCheckpointTombstoneV1"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-stability": "unstable"
+            },
+            "parameters": [
+                {
+                    "$ref": "#/components/parameters/training_project_id"
+                },
+                {
+                    "$ref": "#/components/parameters/training_job_id"
+                },
+                {
+                    "$ref": "#/components/parameters/checkpoint_id"
                 }
             ]
         },
@@ -9576,6 +9738,72 @@
                 }
             }
         },
+        "/v1/training/checkpoint_ttl_policy": {
+            "get": {
+                "summary": "Gets the organization's checkpoint TTL policy",
+                "x-codeSamples": [
+                    {
+                        "lang": "bash",
+                        "source": "curl --request GET \\\n--url https://api.baseten.co/v1/training/checkpoint_ttl_policy \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
+                    },
+                    {
+                        "lang": "python",
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/training/checkpoint_ttl_policy\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
+                    }
+                ],
+                "description": "Gets the TTL that new training job and Loops checkpoints get when they're saved without one, and the longest TTL they can be given.",
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrainingCheckpointTtlPolicyV1"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-stability": "unstable"
+            },
+            "put": {
+                "summary": "Sets the organization's checkpoint TTL policy",
+                "x-codeSamples": [
+                    {
+                        "lang": "bash",
+                        "source": "curl --request PUT \\\n--url https://api.baseten.co/v1/training/checkpoint_ttl_policy \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"default_ttl_seconds\": null,\n  \"max_ttl_seconds\": null\n}'"
+                    },
+                    {
+                        "lang": "python",
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/training/checkpoint_ttl_policy\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"PUT\",\n    url,\n    headers=headers,\n    json={'default_ttl_seconds': None, 'max_ttl_seconds': None}\n)\n\nprint(response.text)"
+                    }
+                ],
+                "description": "Sets the TTL that new training job and Loops checkpoints get when they're saved without one, and the longest TTL they can be given. Existing checkpoints keep their expiry. Only organization admins can call it.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetTrainingCheckpointTtlPolicyRequestV1"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrainingCheckpointTtlPolicyV1"
+                                }
+                            }
+                        }
+                    }
+                },
+                "x-stability": "unstable"
+            }
+        },
         "/v1/training/jobs/{training_job_id}/queue_context": {
             "get": {
                 "summary": "Reconstructs queue context for a training job",
@@ -9720,7 +9948,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/api_keys\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    params={'type': 'WORKSPACE_INVOKE'}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Returns metadata for your personal API keys and the workspace and team API keys you can manage. Organization admins also receive every member's personal API keys, each with an owner identifying the member it belongs to.",
+                "description": "Returns metadata for your personal API keys and the workspace, team, and service account API keys you can manage. Organization admins also receive every member's personal API keys, each with an owner identifying the member it belongs to.",
                 "parameters": [
                     {
                         "name": "type",
@@ -9749,6 +9977,25 @@
                             "title": "Created By Me",
                             "type": "boolean"
                         }
+                    },
+                    {
+                        "name": "service_account_id",
+                        "in": "query",
+                        "required": false,
+                        "description": "Return only this service account's keys, which are SERVICE_ACCOUNT keys.",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "minLength": 1,
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "default": null,
+                            "title": "Service Account Id"
+                        }
                     }
                 ],
                 "responses": {
@@ -9776,7 +10023,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/api_keys\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'name': 'my-api-key', 'type': 'PERSONAL'}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Creates an API key with the provided name and type. The API key is returned in the response.",
+                "description": "Creates an API key with the provided name and type. The API key is returned in the response. A SERVICE_ACCOUNT key acts as the enabled service account named by `service_account_id`, with the account's access and none of its own.",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -10260,11 +10507,11 @@
                 "x-codeSamples": [
                     {
                         "lang": "bash",
-                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/llm_models \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"resources\": null,\n  \"deployment_name\": null,\n  \"region\": null,\n  \"llm_version\": null,\n  \"model_metadata\": null,\n  \"autoscaling_settings\": {\n    \"autoscaling_window\": 600,\n    \"concurrency_target\": null,\n    \"max_replica\": 5,\n    \"max_scale_down_rate\": null,\n    \"min_replica\": 1,\n    \"scale_down_delay\": 300,\n    \"target_in_flight_tokens\": null,\n    \"target_utilization_percentage\": null\n  },\n  \"additional_autoscaling_config\": {\n    \"metrics\": [\n      {\n        \"name\": \"in_flight_tokens\",\n        \"target\": 40000\n      }\n    ]\n  },\n  \"metadata\": {\n    \"environment\": \"production\",\n    \"git_sha\": \"abc123\"\n  },\n  \"weights\": [\n    {\n      \"mount_location\": \"/models/base\",\n      \"source\": \"hf://meta-llama/Llama-3-8B\"\n    }\n  ],\n  \"bdn\": null,\n  \"egress_restrictions\": null,\n  \"runtime\": null,\n  \"name\": null\n}'"
+                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/llm_models \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"resources\": null,\n  \"deployment_name\": null,\n  \"region\": null,\n  \"llm_version\": null,\n  \"model_metadata\": null,\n  \"autoscaling_settings\": {\n    \"autoscaling_window\": 600,\n    \"concurrency_target\": null,\n    \"max_replica\": 5,\n    \"max_scale_down_rate\": null,\n    \"min_replica\": 1,\n    \"scale_down_delay\": 300,\n    \"target_in_flight_tokens\": null,\n    \"target_utilization_percentage\": null\n  },\n  \"additional_autoscaling_config\": {\n    \"metrics\": [\n      {\n        \"name\": \"in_flight_tokens\",\n        \"target\": 40000\n      }\n    ]\n  },\n  \"metadata\": {\n    \"environment\": \"production\",\n    \"git_sha\": \"abc123\"\n  },\n  \"weights\": [\n    {\n      \"mount_location\": \"/models/base\",\n      \"source\": \"hf://meta-llama/Llama-3-8B\"\n    }\n  ],\n  \"bdn\": null,\n  \"egress_restrictions\": null,\n  \"runtime\": null,\n  \"metrics_endpoint\": null,\n  \"secrets\": {\n    \"DOCKER_REGISTRY_https://index.docker.io/v1/\": null\n  },\n  \"name\": null\n}'"
                     },
                     {
                         "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/llm_models\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'resources': None, 'deployment_name': None, 'region': None, 'llm_version': None, 'model_metadata': None, 'autoscaling_settings': {'autoscaling_window': 600, 'concurrency_target': None, 'max_replica': 5, 'max_scale_down_rate': None, 'min_replica': 1, 'scale_down_delay': 300, 'target_in_flight_tokens': None, 'target_utilization_percentage': None}, 'additional_autoscaling_config': {'metrics': [{'name': 'in_flight_tokens', 'target': 40000}]}, 'metadata': {'environment': 'production', 'git_sha': 'abc123'}, 'weights': [{'mount_location': '/models/base', 'source': 'hf://meta-llama/Llama-3-8B'}], 'bdn': None, 'egress_restrictions': None, 'runtime': None, 'name': None}\n)\n\nprint(response.text)"
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/llm_models\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'resources': None, 'deployment_name': None, 'region': None, 'llm_version': None, 'model_metadata': None, 'autoscaling_settings': {'autoscaling_window': 600, 'concurrency_target': None, 'max_replica': 5, 'max_scale_down_rate': None, 'min_replica': 1, 'scale_down_delay': 300, 'target_in_flight_tokens': None, 'target_utilization_percentage': None}, 'additional_autoscaling_config': {'metrics': [{'name': 'in_flight_tokens', 'target': 40000}]}, 'metadata': {'environment': 'production', 'git_sha': 'abc123'}, 'weights': [{'mount_location': '/models/base', 'source': 'hf://meta-llama/Llama-3-8B'}], 'bdn': None, 'egress_restrictions': None, 'runtime': None, 'metrics_endpoint': None, 'secrets': {'DOCKER_REGISTRY_https://index.docker.io/v1/': None}, 'name': None}\n)\n\nprint(response.text)"
                     }
                 ],
                 "requestBody": {
@@ -10297,11 +10544,11 @@
                 "x-codeSamples": [
                     {
                         "lang": "bash",
-                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/teams/{team_id}/llm_models \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"resources\": null,\n  \"deployment_name\": null,\n  \"region\": null,\n  \"llm_version\": null,\n  \"model_metadata\": null,\n  \"autoscaling_settings\": {\n    \"autoscaling_window\": 600,\n    \"concurrency_target\": null,\n    \"max_replica\": 5,\n    \"max_scale_down_rate\": null,\n    \"min_replica\": 1,\n    \"scale_down_delay\": 300,\n    \"target_in_flight_tokens\": null,\n    \"target_utilization_percentage\": null\n  },\n  \"additional_autoscaling_config\": {\n    \"metrics\": [\n      {\n        \"name\": \"in_flight_tokens\",\n        \"target\": 40000\n      }\n    ]\n  },\n  \"metadata\": {\n    \"environment\": \"production\",\n    \"git_sha\": \"abc123\"\n  },\n  \"weights\": [\n    {\n      \"mount_location\": \"/models/base\",\n      \"source\": \"hf://meta-llama/Llama-3-8B\"\n    }\n  ],\n  \"bdn\": null,\n  \"egress_restrictions\": null,\n  \"runtime\": null,\n  \"name\": null\n}'"
+                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/teams/{team_id}/llm_models \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"resources\": null,\n  \"deployment_name\": null,\n  \"region\": null,\n  \"llm_version\": null,\n  \"model_metadata\": null,\n  \"autoscaling_settings\": {\n    \"autoscaling_window\": 600,\n    \"concurrency_target\": null,\n    \"max_replica\": 5,\n    \"max_scale_down_rate\": null,\n    \"min_replica\": 1,\n    \"scale_down_delay\": 300,\n    \"target_in_flight_tokens\": null,\n    \"target_utilization_percentage\": null\n  },\n  \"additional_autoscaling_config\": {\n    \"metrics\": [\n      {\n        \"name\": \"in_flight_tokens\",\n        \"target\": 40000\n      }\n    ]\n  },\n  \"metadata\": {\n    \"environment\": \"production\",\n    \"git_sha\": \"abc123\"\n  },\n  \"weights\": [\n    {\n      \"mount_location\": \"/models/base\",\n      \"source\": \"hf://meta-llama/Llama-3-8B\"\n    }\n  ],\n  \"bdn\": null,\n  \"egress_restrictions\": null,\n  \"runtime\": null,\n  \"metrics_endpoint\": null,\n  \"secrets\": {\n    \"DOCKER_REGISTRY_https://index.docker.io/v1/\": null\n  },\n  \"name\": null\n}'"
                     },
                     {
                         "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/llm_models\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'resources': None, 'deployment_name': None, 'region': None, 'llm_version': None, 'model_metadata': None, 'autoscaling_settings': {'autoscaling_window': 600, 'concurrency_target': None, 'max_replica': 5, 'max_scale_down_rate': None, 'min_replica': 1, 'scale_down_delay': 300, 'target_in_flight_tokens': None, 'target_utilization_percentage': None}, 'additional_autoscaling_config': {'metrics': [{'name': 'in_flight_tokens', 'target': 40000}]}, 'metadata': {'environment': 'production', 'git_sha': 'abc123'}, 'weights': [{'mount_location': '/models/base', 'source': 'hf://meta-llama/Llama-3-8B'}], 'bdn': None, 'egress_restrictions': None, 'runtime': None, 'name': None}\n)\n\nprint(response.text)"
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/teams/{team_id}/llm_models\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'resources': None, 'deployment_name': None, 'region': None, 'llm_version': None, 'model_metadata': None, 'autoscaling_settings': {'autoscaling_window': 600, 'concurrency_target': None, 'max_replica': 5, 'max_scale_down_rate': None, 'min_replica': 1, 'scale_down_delay': 300, 'target_in_flight_tokens': None, 'target_utilization_percentage': None}, 'additional_autoscaling_config': {'metrics': [{'name': 'in_flight_tokens', 'target': 40000}]}, 'metadata': {'environment': 'production', 'git_sha': 'abc123'}, 'weights': [{'mount_location': '/models/base', 'source': 'hf://meta-llama/Llama-3-8B'}], 'bdn': None, 'egress_restrictions': None, 'runtime': None, 'metrics_endpoint': None, 'secrets': {'DOCKER_REGISTRY_https://index.docker.io/v1/': None}, 'name': None}\n)\n\nprint(response.text)"
                     }
                 ],
                 "requestBody": {
@@ -10339,11 +10586,11 @@
                 "x-codeSamples": [
                     {
                         "lang": "bash",
-                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/llm_models/{model_id}/deployments \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"resources\": null,\n  \"deployment_name\": null,\n  \"region\": null,\n  \"llm_version\": null,\n  \"model_metadata\": null,\n  \"autoscaling_settings\": {\n    \"autoscaling_window\": 600,\n    \"concurrency_target\": null,\n    \"max_replica\": 5,\n    \"max_scale_down_rate\": null,\n    \"min_replica\": 1,\n    \"scale_down_delay\": 300,\n    \"target_in_flight_tokens\": null,\n    \"target_utilization_percentage\": null\n  },\n  \"additional_autoscaling_config\": {\n    \"metrics\": [\n      {\n        \"name\": \"in_flight_tokens\",\n        \"target\": 40000\n      }\n    ]\n  },\n  \"metadata\": {\n    \"environment\": \"production\",\n    \"git_sha\": \"abc123\"\n  },\n  \"weights\": [\n    {\n      \"mount_location\": \"/models/base\",\n      \"source\": \"hf://meta-llama/Llama-3-8B\"\n    }\n  ],\n  \"bdn\": null,\n  \"egress_restrictions\": null,\n  \"runtime\": null\n}'"
+                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/llm_models/{model_id}/deployments \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"resources\": null,\n  \"deployment_name\": null,\n  \"region\": null,\n  \"llm_version\": null,\n  \"model_metadata\": null,\n  \"autoscaling_settings\": {\n    \"autoscaling_window\": 600,\n    \"concurrency_target\": null,\n    \"max_replica\": 5,\n    \"max_scale_down_rate\": null,\n    \"min_replica\": 1,\n    \"scale_down_delay\": 300,\n    \"target_in_flight_tokens\": null,\n    \"target_utilization_percentage\": null\n  },\n  \"additional_autoscaling_config\": {\n    \"metrics\": [\n      {\n        \"name\": \"in_flight_tokens\",\n        \"target\": 40000\n      }\n    ]\n  },\n  \"metadata\": {\n    \"environment\": \"production\",\n    \"git_sha\": \"abc123\"\n  },\n  \"weights\": [\n    {\n      \"mount_location\": \"/models/base\",\n      \"source\": \"hf://meta-llama/Llama-3-8B\"\n    }\n  ],\n  \"bdn\": null,\n  \"egress_restrictions\": null,\n  \"runtime\": null,\n  \"metrics_endpoint\": null,\n  \"secrets\": {\n    \"DOCKER_REGISTRY_https://index.docker.io/v1/\": null\n  }\n}'"
                     },
                     {
                         "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/llm_models/{model_id}/deployments\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'resources': None, 'deployment_name': None, 'region': None, 'llm_version': None, 'model_metadata': None, 'autoscaling_settings': {'autoscaling_window': 600, 'concurrency_target': None, 'max_replica': 5, 'max_scale_down_rate': None, 'min_replica': 1, 'scale_down_delay': 300, 'target_in_flight_tokens': None, 'target_utilization_percentage': None}, 'additional_autoscaling_config': {'metrics': [{'name': 'in_flight_tokens', 'target': 40000}]}, 'metadata': {'environment': 'production', 'git_sha': 'abc123'}, 'weights': [{'mount_location': '/models/base', 'source': 'hf://meta-llama/Llama-3-8B'}], 'bdn': None, 'egress_restrictions': None, 'runtime': None}\n)\n\nprint(response.text)"
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/llm_models/{model_id}/deployments\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'resources': None, 'deployment_name': None, 'region': None, 'llm_version': None, 'model_metadata': None, 'autoscaling_settings': {'autoscaling_window': 600, 'concurrency_target': None, 'max_replica': 5, 'max_scale_down_rate': None, 'min_replica': 1, 'scale_down_delay': 300, 'target_in_flight_tokens': None, 'target_utilization_percentage': None}, 'additional_autoscaling_config': {'metrics': [{'name': 'in_flight_tokens', 'target': 40000}]}, 'metadata': {'environment': 'production', 'git_sha': 'abc123'}, 'weights': [{'mount_location': '/models/base', 'source': 'hf://meta-llama/Llama-3-8B'}], 'bdn': None, 'egress_restrictions': None, 'runtime': None, 'metrics_endpoint': None, 'secrets': {'DOCKER_REGISTRY_https://index.docker.io/v1/': None}}\n)\n\nprint(response.text)"
                     }
                 ],
                 "requestBody": {
@@ -12211,7 +12458,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/access/permissions\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Every caller gets the same permissions and categories; only `available` depends on your organization. Users and service accounts can call it, with the same access as `GET /v1/users/me/access`.",
+                "description": "Every caller gets the same permissions and categories; only `available` depends on your organization. Users and service accounts can call it.",
                 "responses": {
                     "200": {
                         "description": "",
@@ -12372,10 +12619,30 @@
                     },
                     {
                         "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/access/roles/{role_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"DELETE\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
+                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/access/roles/{role_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"DELETE\",\n    url,\n    headers=headers,\n    params={'replace_with_role_id': None}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Needs `access.role.delete` where the role applies; for a team's role, for the organization unless it lets team admins manage roles. While any assignment uses the role, it returns 409 with reason `ROLE_IN_USE`. Built-in roles return 400.",
+                "description": "Needs `access.role.delete` where the role applies; for a team's role, for the organization unless it lets team admins manage roles. The role's assignments are deleted with it unless you pass `replace_with_role_id`, which moves every assignment to that role in the same request, or changes nothing if one can't move: a replacement that grants nothing on an assignment's resources returns 400 with reason `ROLE_GRANTS_NOTHING_ON_RESOURCES`. Built-in roles return 400.",
+                "parameters": [
+                    {
+                        "name": "replace_with_role_id",
+                        "in": "query",
+                        "required": false,
+                        "description": "ID of a role of the same kind that takes over the role's assignments, with the same subjects and scopes. It can't be an admin role, and a team role must be available in every team the role is assigned in. Omit to delete the assignments with the role.",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "default": null,
+                            "title": "Replace With Role Id"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "",
@@ -12724,7 +12991,7 @@
                         "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/access/check\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'checks': None}\n)\n\nprint(response.text)"
                     }
                 ],
-                "description": "Answers each check as fine-grained authorization decides it. Users and service accounts can call it, with the same access as `GET /v1/users/me/access`. Returns 503 while authorization is unavailable.",
+                "description": "Answers each check as fine-grained authorization decides it. A check that can't be answered, such as one on a deleted resource, returns `allowed` false with a `disallowed_reason` saying why, and the other checks are still answered. Users and service accounts can call it. Returns 503 while authorization is unavailable.",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -14069,329 +14336,6 @@
                 }
             ]
         },
-        "/v1/grid/machine_users": {
-            "get": {
-                "summary": "Lists machine users",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request GET \\\n--url https://api.baseten.co/v1/grid/machine_users \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    params={'cursor': None, 'team_id': None}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "Lists machine users, newest first: the team's with `team_id`, which requires team admin for it, else those of every team you administer.",
-                "parameters": [
-                    {
-                        "name": "cursor",
-                        "in": "query",
-                        "required": false,
-                        "description": "Opaque cursor returned by a previous page. Omit to fetch the first page.",
-                        "schema": {
-                            "anyOf": [
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "default": null,
-                            "title": "Cursor"
-                        }
-                    },
-                    {
-                        "name": "limit",
-                        "in": "query",
-                        "required": false,
-                        "description": "Maximum number of items to return.",
-                        "schema": {
-                            "default": 100,
-                            "maximum": 1000,
-                            "minimum": 1,
-                            "title": "Limit",
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "team_id",
-                        "in": "query",
-                        "required": false,
-                        "description": "Limit machine users to this team. Without it, every team you administer.",
-                        "schema": {
-                            "anyOf": [
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "default": null,
-                            "title": "Team Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/GridMachineUsersResponseV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            },
-            "post": {
-                "summary": "Creates a machine user",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/grid/machine_users \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"team_id\": \"abc1234\",\n  \"name\": \"night-shift\",\n  \"api_key\": null\n}'"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'team_id': 'abc1234', 'name': 'night-shift', 'api_key': None}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "Creates a team-owned identity for an application, with its own Grid budget. Set `api_key` to also create its first API key, which the response returns only once. Set the machine user's spend limit with the user settings endpoint, using its `id` as the user ID. Requires team admin.",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateGridMachineUserRequestV1"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/CreatedGridMachineUserV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            }
-        },
-        "/v1/grid/machine_users/{machine_user_id}": {
-            "delete": {
-                "summary": "Deletes a machine user",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request DELETE \\\n--url https://api.baseten.co/v1/grid/machine_users/{machine_user_id} \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users/{machine_user_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"DELETE\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "Revokes the machine user's API keys and deletes it. Its usage history remains. Requires team admin for the machine user's team.",
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/GridMachineUserTombstoneV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            },
-            "parameters": [
-                {
-                    "$ref": "#/components/parameters/machine_user_id"
-                }
-            ],
-            "get": {
-                "summary": "Gets a machine user",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request GET \\\n--url https://api.baseten.co/v1/grid/machine_users/{machine_user_id} \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users/{machine_user_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "Requires team admin for the machine user's team.",
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/GridMachineUserV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            },
-            "patch": {
-                "summary": "Updates a machine user",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request PATCH \\\n--url https://api.baseten.co/v1/grid/machine_users/{machine_user_id} \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"name\": null\n}'"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users/{machine_user_id}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"PATCH\",\n    url,\n    headers=headers,\n    json={'name': None}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "Changes only the fields in the request. Requires team admin for the machine user's team.",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UpdateGridMachineUserRequestV1"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/GridMachineUserV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            }
-        },
-        "/v1/grid/machine_users/{machine_user_id}/api_keys": {
-            "get": {
-                "summary": "Lists a machine user's API keys",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request GET \\\n--url https://api.baseten.co/v1/grid/machine_users/{machine_user_id}/api_keys \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users/{machine_user_id}/api_keys\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"GET\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "Lists the machine user's active API keys, newest first. Requires team admin for the machine user's team.",
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/APIKeysV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            },
-            "parameters": [
-                {
-                    "$ref": "#/components/parameters/machine_user_id"
-                }
-            ],
-            "post": {
-                "summary": "Creates an API key for a machine user",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request POST \\\n--url https://api.baseten.co/v1/grid/machine_users/{machine_user_id}/api_keys \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\" \\\n--data '{\n  \"name\": \"production\"\n}'"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users/{machine_user_id}/api_keys\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"POST\",\n    url,\n    headers=headers,\n    json={'name': 'production'}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "The machine user's other API keys stay active. Requires team admin for the machine user's team.",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateGridMachineUserAPIKeyRequestV1"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/APIKeyV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            }
-        },
-        "/v1/grid/machine_users/{machine_user_id}/api_keys/{api_key_prefix}": {
-            "delete": {
-                "summary": "Revokes a machine user's API key",
-                "x-codeSamples": [
-                    {
-                        "lang": "bash",
-                        "source": "curl --request DELETE \\\n--url https://api.baseten.co/v1/grid/machine_users/{machine_user_id}/api_keys/{api_key_prefix} \\\n--header \"Authorization: Bearer $BASETEN_API_KEY\"\n"
-                    },
-                    {
-                        "lang": "python",
-                        "source": "import requests\nimport os\nAPI_KEY = os.environ.get(\"BASETEN_API_KEY\", \"<YOUR_API_KEY>\")\nurl = \"https://api.baseten.co/v1/grid/machine_users/{machine_user_id}/api_keys/{api_key_prefix}\"\n\nheaders = {\"Authorization\": f\"Bearer {API_KEY}\"}\n\nresponse = requests.request(\n    \"DELETE\",\n    url,\n    headers=headers,\n    json={}\n)\n\nprint(response.text)"
-                    }
-                ],
-                "description": "The machine user's other API keys stay active. Requires team admin for the machine user's team.",
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/APIKeyTombstoneV1"
-                                }
-                            }
-                        }
-                    }
-                },
-                "x-stability": "unstable"
-            },
-            "parameters": [
-                {
-                    "$ref": "#/components/parameters/machine_user_id"
-                },
-                {
-                    "$ref": "#/components/parameters/api_key_prefix"
-                }
-            ]
-        },
         "/v1/gateway/endpoints": {
             "get": {
                 "summary": "Lists Gateway endpoints",
@@ -15469,7 +15413,7 @@
                 ],
                 "operationId": "CreateSandboxPreview",
                 "summary": "Create a sandbox preview",
-                "description": "Expose a port of the sandbox on an HTTPS URL. A public preview is reachable by anyone with the URL. A private preview requires a preview token, created with the tokens endpoint and sent as the preview_token query parameter; the first request sets a cookie so a browser can keep navigating without it. Port 80 and the sandbox's reserved system ports are rejected, and port 443 must stay private. Without a name, the name is generated from the sandbox name and port, or is public-<port> or private-<port> when create_if_not_exists is true.",
+                "description": "Expose a port of the sandbox on an HTTPS URL. A public preview is reachable by anyone with the URL. A private preview requires a preview token, created with the tokens endpoint and sent as the preview_token query parameter; the first request sets a cookie so a browser can keep navigating without it. Port 80 and the sandbox's reserved system ports are rejected, and ports 443 and 8080 (the sandbox API) must stay private. Without a name, the name is generated from the sandbox name and port, or is public-<port> or private-<port> when create_if_not_exists is true.",
                 "tags": [
                     "Previews"
                 ],
@@ -16328,7 +16272,7 @@
                 ],
                 "operationId": "CreateDrive",
                 "summary": "Create a drive",
-                "description": "Create a drive, shared storage that outlives sandboxes and can be used by several of them at once. The name is generated when omitted. Drives must be enabled for the team (403 otherwise).",
+                "description": "Create a drive, shared storage that outlives sandboxes and can be used by several of them at once. The name is generated when omitted. The access token must be issued with the drives scope (403 otherwise).",
                 "tags": [
                     "Drives"
                 ],
@@ -17158,6 +17102,317 @@
     "openapi": "3.1.0",
     "components": {
         "schemas": {
+            "TelemetryExportConfigV1": {
+                "properties": {
+                    "id": {
+                        "description": "Unique identifier of the export configuration",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "export_type": {
+                        "description": "Kind of telemetry the configuration exports",
+                        "enum": [
+                            "logs",
+                            "metrics",
+                            "genai_traces"
+                        ],
+                        "title": "Export Type",
+                        "type": "string"
+                    },
+                    "endpoint": {
+                        "description": "OTLP endpoint",
+                        "title": "Endpoint",
+                        "type": "string"
+                    },
+                    "protocol": {
+                        "description": "OTLP protocol (otlp_http supported)",
+                        "title": "Protocol",
+                        "type": "string"
+                    },
+                    "metrics_temporality": {
+                        "anyOf": [
+                            {
+                                "enum": [
+                                    "cumulative",
+                                    "delta"
+                                ],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types.",
+                        "title": "Metrics Temporality"
+                    },
+                    "auth_header_name": {
+                        "description": "Authentication header name",
+                        "title": "Auth Header Name",
+                        "type": "string"
+                    },
+                    "additional_headers": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": {
+                                    "type": "string"
+                                },
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Up to 3 additional HTTP headers sent with each export request",
+                        "title": "Additional Headers"
+                    },
+                    "enabled": {
+                        "description": "Whether exporting is enabled",
+                        "title": "Enabled",
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "description": "Time the configuration was created in ISO 8601 format",
+                        "format": "date-time",
+                        "title": "Created At",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "export_type",
+                    "endpoint",
+                    "protocol",
+                    "auth_header_name",
+                    "enabled",
+                    "created_at"
+                ],
+                "title": "TelemetryExportConfigV1",
+                "type": "object"
+            },
+            "GetTelemetryExportConfigRequestV1": {
+                "properties": {
+                    "export_type": {
+                        "default": "logs",
+                        "description": "Kind of telemetry export configuration to get",
+                        "enum": [
+                            "logs",
+                            "metrics",
+                            "genai_traces"
+                        ],
+                        "title": "Export Type",
+                        "type": "string"
+                    }
+                },
+                "title": "GetTelemetryExportConfigRequestV1",
+                "type": "object"
+            },
+            "CreateTelemetryExportConfigRequestV1": {
+                "properties": {
+                    "export_type": {
+                        "default": "logs",
+                        "description": "Kind of telemetry to export. An organization has at most one configuration per kind.",
+                        "enum": [
+                            "logs",
+                            "metrics",
+                            "genai_traces"
+                        ],
+                        "title": "Export Type",
+                        "type": "string"
+                    },
+                    "endpoint": {
+                        "description": "OTLP endpoint",
+                        "examples": [
+                            "https://otel.example.com:4318"
+                        ],
+                        "title": "Endpoint",
+                        "type": "string"
+                    },
+                    "protocol": {
+                        "const": "otlp_http",
+                        "default": "otlp_http",
+                        "description": "OTLP protocol (otlp_http supported)",
+                        "title": "Protocol",
+                        "type": "string"
+                    },
+                    "metrics_temporality": {
+                        "default": "cumulative",
+                        "description": "Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)",
+                        "enum": [
+                            "cumulative",
+                            "delta"
+                        ],
+                        "title": "Metrics Temporality",
+                        "type": "string"
+                    },
+                    "auth_header_name": {
+                        "description": "Authentication header name",
+                        "examples": [
+                            "DD-API-KEY"
+                        ],
+                        "title": "Auth Header Name",
+                        "type": "string"
+                    },
+                    "auth_header_value": {
+                        "description": "Authentication header value",
+                        "examples": [
+                            "my-api-key-123"
+                        ],
+                        "title": "Auth Header Value",
+                        "type": "string"
+                    },
+                    "additional_headers": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": {
+                                    "type": "string"
+                                },
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Up to 3 additional HTTP headers sent with each export request",
+                        "title": "Additional Headers"
+                    },
+                    "enabled": {
+                        "description": "Whether exporting is enabled",
+                        "title": "Enabled",
+                        "type": "boolean"
+                    },
+                    "enroll_existing_deployments": {
+                        "default": false,
+                        "description": "For a metrics export: also enroll the organization's existing deployments. A one-time action that is not stored. New deployments are enrolled automatically.",
+                        "title": "Enroll Existing Deployments",
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "endpoint",
+                    "auth_header_name",
+                    "auth_header_value",
+                    "enabled"
+                ],
+                "title": "CreateTelemetryExportConfigRequestV1",
+                "type": "object"
+            },
+            "PatchTelemetryExportConfigRequestV1": {
+                "properties": {
+                    "endpoint": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "OTLP endpoint",
+                        "examples": [
+                            "https://otel.example.com:4318"
+                        ],
+                        "title": "Endpoint"
+                    },
+                    "protocol": {
+                        "anyOf": [
+                            {
+                                "const": "otlp_http",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "OTLP protocol (otlp_http supported)",
+                        "title": "Protocol"
+                    },
+                    "metrics_temporality": {
+                        "anyOf": [
+                            {
+                                "enum": [
+                                    "cumulative",
+                                    "delta"
+                                ],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)",
+                        "title": "Metrics Temporality"
+                    },
+                    "auth_header_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Authentication header name",
+                        "examples": [
+                            "DD-API-KEY"
+                        ],
+                        "title": "Auth Header Name"
+                    },
+                    "auth_header_value": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Authentication header value",
+                        "examples": [
+                            "my-api-key-123"
+                        ],
+                        "title": "Auth Header Value"
+                    },
+                    "additional_headers": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": {
+                                    "type": "string"
+                                },
+                                "type": "object"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Up to 3 additional HTTP headers sent with each export request",
+                        "title": "Additional Headers"
+                    },
+                    "enabled": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Whether exporting is enabled",
+                        "title": "Enabled"
+                    }
+                },
+                "title": "PatchTelemetryExportConfigRequestV1",
+                "type": "object"
+            },
             "PaginationResponseV1": {
                 "properties": {
                     "has_more": {
@@ -17981,7 +18236,7 @@
                 "type": "object"
             },
             "VolumeSyncSourceHuggingFaceV1": {
-                "description": "Hugging Face source.",
+                "description": "Hugging Face repository source. Use `hf://<namespace>/<model>@<revision>` for a model and `hf://datasets/<namespace>/<dataset>@<revision>` for a dataset (`@<revision>` is optional).",
                 "properties": {
                     "uri": {
                         "description": "Remote source URI to materialize into the destination volume.",
@@ -19865,6 +20120,27 @@
                 "title": "TeamRoleV1",
                 "type": "string"
             },
+            "TeamUserAccessRoleV1": {
+                "description": "A catalog role assigned directly to a user for the entire team.",
+                "properties": {
+                    "id": {
+                        "description": "Identifier of the assigned role",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "description": "Name of the assigned role",
+                        "title": "Name",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "title": "TeamUserAccessRoleV1",
+                "type": "object"
+            },
             "TeamUserV1": {
                 "description": "A user's access to a team.",
                 "properties": {
@@ -19916,11 +20192,19 @@
                                 "type": "null"
                             }
                         ],
-                        "description": "Team role given to the user on this team; null when their access comes only from a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available."
+                        "description": "Team role set through direct membership. Null when access comes only from catalog roles, a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available."
+                    },
+                    "access_roles": {
+                        "description": "Catalog roles assigned directly to this user across the whole team. Assignments limited to specific resources or environments are omitted.",
+                        "items": {
+                            "$ref": "#/components/schemas/TeamUserAccessRoleV1"
+                        },
+                        "title": "Access Roles",
+                        "type": "array"
                     },
                     "effective_team_role": {
                         "$ref": "#/components/schemas/TeamEffectiveRoleV1",
-                        "description": "Team role that applies: the strongest of the direct team role and the user's directory groups' team roles on this team, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available."
+                        "description": "Team role that applies: the strongest of the direct team role and the user's directory groups' and assigned built-in team roles, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available."
                     }
                 },
                 "required": [
@@ -19984,7 +20268,7 @@
                     },
                     "direct_only": {
                         "default": false,
-                        "description": "When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin",
+                        "description": "When true, includes direct team memberships and unrestricted direct standard team role assignments in `access_roles`, leaving out users whose access comes only from a directory group or from being an organization admin",
                         "title": "Direct Only",
                         "type": "boolean"
                     }
@@ -20710,6 +20994,12 @@
                         "default": false,
                         "description": "If true, push as a development deployment: the model's single mutable dev slot, created if absent and overwritten in place otherwise. The following fields must be left at their defaults: `environment_name`, `preserve_env_instance_type`, `deployment_name`.",
                         "title": "Is Development",
+                        "type": "boolean"
+                    },
+                    "deactivated": {
+                        "default": false,
+                        "description": "If true, create the deployment deactivated: its model and deployment IDs are returned, but nothing is built or started until it is activated with `POST /v1/models/{model_id}/deployments/{deployment_id}/activate`. Cannot be set with `is_development` or `environment_name`.",
+                        "title": "Deactivated",
                         "type": "boolean"
                     },
                     "autoscaling_settings": {
@@ -21575,7 +21865,8 @@
                     "EXPORT_METRICS_ALLOWED_MODELS_SERVICE_ACCOUNT",
                     "INVOKE_ALL_SHARED_ENDPOINTS_SERVICE_ACCOUNT",
                     "INVOKE_ALLOWED_SHARED_ENDPOINTS_SERVICE_ACCOUNT",
-                    "INVOKE_ALL_ROUTES"
+                    "INVOKE_ALL_ROUTES",
+                    "NAMED_SERVICE_ACCOUNT"
                 ],
                 "title": "AuditLogApiKeyTypeV1",
                 "type": "string"
@@ -21634,6 +21925,7 @@
                                 "IDENTITY_PROVIDER_CREATED": "#/components/schemas/AuditLogEventIdentityProviderCreatedV1",
                                 "IDENTITY_PROVIDER_DELETED": "#/components/schemas/AuditLogEventIdentityProviderDeletedV1",
                                 "IDENTITY_PROVIDER_UPDATED": "#/components/schemas/AuditLogEventIdentityProviderUpdatedV1",
+                                "LOOPS_CHECKPOINT_TTL_UPDATED": "#/components/schemas/AuditLogEventLoopsCheckpointTtlUpdatedV1",
                                 "MODEL_DELETED": "#/components/schemas/AuditLogEventModelDeletedV1",
                                 "MODEL_DEPLOYED": "#/components/schemas/AuditLogEventModelDeployedV1",
                                 "MODEL_DEPLOYMENT_ACTIVATED": "#/components/schemas/AuditLogEventModelDeploymentActivatedV1",
@@ -21648,6 +21940,7 @@
                                 "MODEL_RENAMED": "#/components/schemas/AuditLogEventModelRenamedV1",
                                 "ORGANIZATION_ACCESS_SETTINGS_UPDATED": "#/components/schemas/AuditLogEventOrganizationAccessSettingsUpdatedV1",
                                 "ORGANIZATION_API_KEY_SETTINGS_UPDATED": "#/components/schemas/AuditLogEventOrganizationApiKeySettingsUpdatedV1",
+                                "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED": "#/components/schemas/AuditLogEventOrganizationCheckpointTtlPolicyUpdatedV1",
                                 "PROVIDER_CONNECTION_CREATED": "#/components/schemas/AuditLogEventProviderConnectionCreatedV1",
                                 "PROVIDER_CONNECTION_DELETED": "#/components/schemas/AuditLogEventProviderConnectionDeletedV1",
                                 "PROVIDER_CONNECTION_UPDATED": "#/components/schemas/AuditLogEventProviderConnectionUpdatedV1",
@@ -21667,6 +21960,12 @@
                                 "TELEMETRY_EXPORT_CREATED": "#/components/schemas/AuditLogEventTelemetryExportCreatedV1",
                                 "TELEMETRY_EXPORT_DELETED": "#/components/schemas/AuditLogEventTelemetryExportDeletedV1",
                                 "TELEMETRY_EXPORT_UPDATED": "#/components/schemas/AuditLogEventTelemetryExportUpdatedV1",
+                                "TRAINING_JOB_CHECKPOINT_TTL_UPDATED": "#/components/schemas/AuditLogEventTrainingJobCheckpointTtlUpdatedV1",
+                                "TRAINING_JOB_CREATED": "#/components/schemas/AuditLogEventTrainingJobCreatedV1",
+                                "TRAINING_JOB_DELETED": "#/components/schemas/AuditLogEventTrainingJobDeletedV1",
+                                "TRAINING_JOB_STOPPED": "#/components/schemas/AuditLogEventTrainingJobStoppedV1",
+                                "TRAINING_PROJECT_CREATED": "#/components/schemas/AuditLogEventTrainingProjectCreatedV1",
+                                "TRAINING_PROJECT_DELETED": "#/components/schemas/AuditLogEventTrainingProjectDeletedV1",
                                 "TRUST_RULE_CREATED": "#/components/schemas/AuditLogEventTrustRuleCreatedV1",
                                 "TRUST_RULE_DELETED": "#/components/schemas/AuditLogEventTrustRuleDeletedV1",
                                 "TRUST_RULE_UPDATED": "#/components/schemas/AuditLogEventTrustRuleUpdatedV1",
@@ -21677,6 +21976,8 @@
                                 "USER_ROLE_UPDATED": "#/components/schemas/AuditLogEventUserRoleUpdatedV1",
                                 "USER_TEAM_ROLE_UPDATED": "#/components/schemas/AuditLogEventUserTeamRoleUpdatedV1",
                                 "VOLUME_DELETED": "#/components/schemas/AuditLogEventVolumeDeletedV1",
+                                "VOLUME_SYNC_CANCELED": "#/components/schemas/AuditLogEventVolumeSyncCanceledV1",
+                                "VOLUME_SYNC_CREATED": "#/components/schemas/AuditLogEventVolumeSyncCreatedV1",
                                 "VOLUME_TAG_DELETED": "#/components/schemas/AuditLogEventVolumeTagDeletedV1",
                                 "VOLUME_TAG_SET": "#/components/schemas/AuditLogEventVolumeTagSetV1",
                                 "VOLUME_UPDATED": "#/components/schemas/AuditLogEventVolumeUpdatedV1",
@@ -21883,6 +22184,36 @@
                             },
                             {
                                 "$ref": "#/components/schemas/AuditLogEventVolumeUpdatedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventVolumeSyncCreatedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventVolumeSyncCanceledV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventTrainingProjectCreatedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventTrainingProjectDeletedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventTrainingJobCreatedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventTrainingJobStoppedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventTrainingJobDeletedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventTrainingJobCheckpointTtlUpdatedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventLoopsCheckpointTtlUpdatedV1"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AuditLogEventOrganizationCheckpointTtlPolicyUpdatedV1"
                             },
                             {
                                 "$ref": "#/components/schemas/AuditLogEventTelemetryExportCreatedV1"
@@ -24998,6 +25329,78 @@
                 "title": "AuditLogEventIdentityProviderUpdatedV1",
                 "type": "object"
             },
+            "AuditLogEventLoopsCheckpointTtlUpdatedV1": {
+                "description": "A Loops checkpoint's TTL was set or removed.",
+                "properties": {
+                    "checkpoint_name": {
+                        "description": "Name of the checkpoint.",
+                        "title": "Checkpoint Name",
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "When the checkpoint now expires, in ISO 8601. Null means it never expires.",
+                        "title": "Expires At"
+                    },
+                    "previous_expires_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "When the checkpoint expired before the change, in ISO 8601. Null means never.",
+                        "title": "Previous Expires At"
+                    },
+                    "event_type": {
+                        "const": "LOOPS_CHECKPOINT_TTL_UPDATED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "loops_checkpoint_id": {
+                        "description": "ID of the checkpoint.",
+                        "title": "Loops Checkpoint Id",
+                        "type": "string"
+                    },
+                    "loops_run_id": {
+                        "description": "ID of the Loops run that saved the checkpoint.",
+                        "title": "Loops Run Id",
+                        "type": "string"
+                    },
+                    "loops_run_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the Loops run, if it has one.",
+                        "title": "Loops Run Name"
+                    }
+                },
+                "required": [
+                    "checkpoint_name",
+                    "event_type",
+                    "loops_checkpoint_id",
+                    "loops_run_id"
+                ],
+                "title": "AuditLogEventLoopsCheckpointTtlUpdatedV1",
+                "type": "object"
+            },
             "AuditLogEventModelDeletedV1": {
                 "description": "A model was deleted.",
                 "properties": {
@@ -25835,6 +26238,79 @@
                 "title": "AuditLogEventOrganizationApiKeySettingsUpdatedV1",
                 "type": "object"
             },
+            "AuditLogEventOrganizationCheckpointTtlPolicyUpdatedV1": {
+                "description": "The organization's checkpoint TTL default or maximum was changed.",
+                "properties": {
+                    "event_type": {
+                        "const": "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "organization_id": {
+                        "description": "ID of the organization.",
+                        "title": "Organization Id",
+                        "type": "string"
+                    },
+                    "default_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "TTL new checkpoints get, in seconds. Null means none.",
+                        "title": "Default Ttl Seconds"
+                    },
+                    "max_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Longest TTL a checkpoint can be given, in seconds. Null means no limit.",
+                        "title": "Max Ttl Seconds"
+                    },
+                    "previous_default_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Default TTL before the change, in seconds.",
+                        "title": "Previous Default Ttl Seconds"
+                    },
+                    "previous_max_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Maximum TTL before the change, in seconds.",
+                        "title": "Previous Max Ttl Seconds"
+                    }
+                },
+                "required": [
+                    "event_type",
+                    "organization_id"
+                ],
+                "title": "AuditLogEventOrganizationCheckpointTtlPolicyUpdatedV1",
+                "type": "object"
+            },
             "AuditLogEventPredefinedIdentityProviderConfigV1": {
                 "description": "Settings of a predefined identity provider, as recorded on an identity provider event. Not\nitself an event payload.",
                 "properties": {
@@ -26138,6 +26614,7 @@
                         "type": "string"
                     },
                     "role_assignment_id": {
+                        "description": "ID of the assignment. Direct memberships have a stable audit-only ID prefixed with `membership:`; other assignments use their role assignment record ID.",
                         "title": "Role Assignment Id",
                         "type": "string"
                     },
@@ -26228,6 +26705,7 @@
                         "type": "string"
                     },
                     "role_assignment_id": {
+                        "description": "ID of the assignment. Direct memberships have a stable audit-only ID prefixed with `membership:`; other assignments use their role assignment record ID.",
                         "title": "Role Assignment Id",
                         "type": "string"
                     },
@@ -26702,7 +27180,8 @@
                             {
                                 "enum": [
                                     "logs",
-                                    "metrics"
+                                    "metrics",
+                                    "genai_traces"
                                 ],
                                 "type": "string"
                             },
@@ -26744,7 +27223,8 @@
                             {
                                 "enum": [
                                     "logs",
-                                    "metrics"
+                                    "metrics",
+                                    "genai_traces"
                                 ],
                                 "type": "string"
                             },
@@ -26780,7 +27260,8 @@
                             {
                                 "enum": [
                                     "logs",
-                                    "metrics"
+                                    "metrics",
+                                    "genai_traces"
                                 ],
                                 "type": "string"
                             },
@@ -26819,6 +27300,318 @@
                     "enabled"
                 ],
                 "title": "AuditLogEventTelemetryExportUpdatedV1",
+                "type": "object"
+            },
+            "AuditLogEventTrainingJobCheckpointTtlUpdatedV1": {
+                "description": "A training job checkpoint's TTL was set or removed.",
+                "properties": {
+                    "training_project_id": {
+                        "description": "ID of the training project.",
+                        "title": "Training Project Id",
+                        "type": "string"
+                    },
+                    "training_project_name": {
+                        "description": "Name of the training project.",
+                        "title": "Training Project Name",
+                        "type": "string"
+                    },
+                    "checkpoint_name": {
+                        "description": "Name of the checkpoint.",
+                        "title": "Checkpoint Name",
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "When the checkpoint now expires, in ISO 8601. Null means it never expires.",
+                        "title": "Expires At"
+                    },
+                    "previous_expires_at": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "When the checkpoint expired before the change, in ISO 8601. Null means never.",
+                        "title": "Previous Expires At"
+                    },
+                    "event_type": {
+                        "const": "TRAINING_JOB_CHECKPOINT_TTL_UPDATED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "training_job_checkpoint_id": {
+                        "description": "ID of the checkpoint.",
+                        "title": "Training Job Checkpoint Id",
+                        "type": "string"
+                    },
+                    "training_job_id": {
+                        "description": "ID of the training job that saved the checkpoint.",
+                        "title": "Training Job Id",
+                        "type": "string"
+                    },
+                    "training_job_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the training job, if it has one.",
+                        "title": "Training Job Name"
+                    }
+                },
+                "required": [
+                    "training_project_id",
+                    "training_project_name",
+                    "checkpoint_name",
+                    "event_type",
+                    "training_job_checkpoint_id",
+                    "training_job_id"
+                ],
+                "title": "AuditLogEventTrainingJobCheckpointTtlUpdatedV1",
+                "type": "object"
+            },
+            "AuditLogEventTrainingJobCreatedV1": {
+                "description": "A training job was created.",
+                "properties": {
+                    "training_project_id": {
+                        "description": "ID of the training project.",
+                        "title": "Training Project Id",
+                        "type": "string"
+                    },
+                    "training_project_name": {
+                        "description": "Name of the training project.",
+                        "title": "Training Project Name",
+                        "type": "string"
+                    },
+                    "training_job_id": {
+                        "description": "ID of the training job.",
+                        "title": "Training Job Id",
+                        "type": "string"
+                    },
+                    "training_job_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the training job, if it has one.",
+                        "title": "Training Job Name"
+                    },
+                    "event_type": {
+                        "const": "TRAINING_JOB_CREATED",
+                        "title": "Event Type",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "training_project_id",
+                    "training_project_name",
+                    "training_job_id",
+                    "event_type"
+                ],
+                "title": "AuditLogEventTrainingJobCreatedV1",
+                "type": "object"
+            },
+            "AuditLogEventTrainingJobDeletedV1": {
+                "description": "A training job was deleted.",
+                "properties": {
+                    "training_project_id": {
+                        "description": "ID of the training project.",
+                        "title": "Training Project Id",
+                        "type": "string"
+                    },
+                    "training_project_name": {
+                        "description": "Name of the training project.",
+                        "title": "Training Project Name",
+                        "type": "string"
+                    },
+                    "training_job_id": {
+                        "description": "ID of the training job.",
+                        "title": "Training Job Id",
+                        "type": "string"
+                    },
+                    "training_job_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the training job, if it has one.",
+                        "title": "Training Job Name"
+                    },
+                    "event_type": {
+                        "const": "TRAINING_JOB_DELETED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AuditLogTrainingLifecycleReasonV1"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+                    }
+                },
+                "required": [
+                    "training_project_id",
+                    "training_project_name",
+                    "training_job_id",
+                    "event_type"
+                ],
+                "title": "AuditLogEventTrainingJobDeletedV1",
+                "type": "object"
+            },
+            "AuditLogEventTrainingJobStoppedV1": {
+                "description": "A training job was stopped.",
+                "properties": {
+                    "training_project_id": {
+                        "description": "ID of the training project.",
+                        "title": "Training Project Id",
+                        "type": "string"
+                    },
+                    "training_project_name": {
+                        "description": "Name of the training project.",
+                        "title": "Training Project Name",
+                        "type": "string"
+                    },
+                    "training_job_id": {
+                        "description": "ID of the training job.",
+                        "title": "Training Job Id",
+                        "type": "string"
+                    },
+                    "training_job_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the training job, if it has one.",
+                        "title": "Training Job Name"
+                    },
+                    "event_type": {
+                        "const": "TRAINING_JOB_STOPPED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AuditLogTrainingLifecycleReasonV1"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+                    }
+                },
+                "required": [
+                    "training_project_id",
+                    "training_project_name",
+                    "training_job_id",
+                    "event_type"
+                ],
+                "title": "AuditLogEventTrainingJobStoppedV1",
+                "type": "object"
+            },
+            "AuditLogEventTrainingProjectCreatedV1": {
+                "description": "A training project was created.",
+                "properties": {
+                    "training_project_id": {
+                        "description": "ID of the training project.",
+                        "title": "Training Project Id",
+                        "type": "string"
+                    },
+                    "training_project_name": {
+                        "description": "Name of the training project.",
+                        "title": "Training Project Name",
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "const": "TRAINING_PROJECT_CREATED",
+                        "title": "Event Type",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "training_project_id",
+                    "training_project_name",
+                    "event_type"
+                ],
+                "title": "AuditLogEventTrainingProjectCreatedV1",
+                "type": "object"
+            },
+            "AuditLogEventTrainingProjectDeletedV1": {
+                "description": "A training project and all of its jobs were deleted.",
+                "properties": {
+                    "training_project_id": {
+                        "description": "ID of the training project.",
+                        "title": "Training Project Id",
+                        "type": "string"
+                    },
+                    "training_project_name": {
+                        "description": "Name of the training project.",
+                        "title": "Training Project Name",
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "const": "TRAINING_PROJECT_DELETED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AuditLogTrainingLifecycleReasonV1"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+                    }
+                },
+                "required": [
+                    "training_project_id",
+                    "training_project_name",
+                    "event_type"
+                ],
+                "title": "AuditLogEventTrainingProjectDeletedV1",
                 "type": "object"
             },
             "AuditLogEventTrustRuleCreatedV1": {
@@ -27013,6 +27806,16 @@
                     "VOLUME_TAG_SET",
                     "VOLUME_TAG_DELETED",
                     "VOLUME_UPDATED",
+                    "VOLUME_SYNC_CREATED",
+                    "VOLUME_SYNC_CANCELED",
+                    "TRAINING_PROJECT_CREATED",
+                    "TRAINING_PROJECT_DELETED",
+                    "TRAINING_JOB_CREATED",
+                    "TRAINING_JOB_STOPPED",
+                    "TRAINING_JOB_DELETED",
+                    "TRAINING_JOB_CHECKPOINT_TTL_UPDATED",
+                    "LOOPS_CHECKPOINT_TTL_UPDATED",
+                    "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED",
                     "TELEMETRY_EXPORT_CREATED",
                     "TELEMETRY_EXPORT_UPDATED",
                     "TELEMETRY_EXPORT_DELETED",
@@ -27256,6 +28059,70 @@
                     "versions_deleted"
                 ],
                 "title": "AuditLogEventVolumeDeletedV1",
+                "type": "object"
+            },
+            "AuditLogEventVolumeSyncCanceledV1": {
+                "description": "A volume sync was canceled.",
+                "properties": {
+                    "volume_ref": {
+                        "title": "Volume Ref",
+                        "type": "string"
+                    },
+                    "hosting": {
+                        "default": "BASETEN_CLOUD",
+                        "description": "Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.",
+                        "title": "Hosting",
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "const": "VOLUME_SYNC_CANCELED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "sync_id": {
+                        "description": "ID of the volume sync, as the volume syncs API returns it.",
+                        "title": "Sync Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "volume_ref",
+                    "event_type",
+                    "sync_id"
+                ],
+                "title": "AuditLogEventVolumeSyncCanceledV1",
+                "type": "object"
+            },
+            "AuditLogEventVolumeSyncCreatedV1": {
+                "description": "A volume sync was started into a volume.",
+                "properties": {
+                    "volume_ref": {
+                        "title": "Volume Ref",
+                        "type": "string"
+                    },
+                    "hosting": {
+                        "default": "BASETEN_CLOUD",
+                        "description": "Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.",
+                        "title": "Hosting",
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "const": "VOLUME_SYNC_CREATED",
+                        "title": "Event Type",
+                        "type": "string"
+                    },
+                    "sync_id": {
+                        "description": "ID of the volume sync, as the volume syncs API returns it.",
+                        "title": "Sync Id",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "volume_ref",
+                    "event_type",
+                    "sync_id"
+                ],
+                "title": "AuditLogEventVolumeSyncCreatedV1",
                 "type": "object"
             },
             "AuditLogEventVolumeTagDeletedV1": {
@@ -27558,6 +28425,17 @@
                 "title": "AuditLogSourceV1",
                 "type": "string"
             },
+            "AuditLogTrainingLifecycleReasonV1": {
+                "description": "What caused a training project or job to be stopped or deleted.",
+                "enum": [
+                    "JOB_DELETED",
+                    "PROJECT_DELETED",
+                    "TEAM_DELETED",
+                    "ORGANIZATION_DEACTIVATED"
+                ],
+                "title": "AuditLogTrainingLifecycleReasonV1",
+                "type": "string"
+            },
             "ListAuditLogsResponseV1": {
                 "description": "A page of audit-log entries, newest first by default.",
                 "properties": {
@@ -27605,7 +28483,9 @@
                     "SSH",
                     "TELEMETRY_EXPORT",
                     "WORKLOAD_IDENTITY",
-                    "ACCESS_CONTROL"
+                    "ACCESS_CONTROL",
+                    "TRAINING_JOBS",
+                    "LOOPS"
                 ],
                 "title": "AuditLogEventTypeGroupV1",
                 "type": "string"
@@ -30055,7 +30935,7 @@
                         "description": "Pagination metadata for the page."
                     },
                     "total_count": {
-                        "description": "Number of attempts matching the filters, counted within the 1,000 most recent startups in the window.",
+                        "description": "Number of attempts matching the filters, counted within the 5,000 most recent startups in the window.",
                         "title": "Total Count",
                         "type": "integer"
                     }
@@ -30306,7 +31186,7 @@
                     },
                     "total_duration_ms": {
                         "$ref": "#/components/schemas/StartupPercentilesV1",
-                        "description": "Durations of whole startups, sampled from the 1,000 most recent in the window."
+                        "description": "Durations of whole startups, sampled from the 5,000 most recent in the window."
                     },
                     "phase_duration_ms": {
                         "description": "Durations of each phase that was recorded in the window.",
@@ -33088,6 +33968,15 @@
                         "title": "Path",
                         "type": "string"
                     },
+                    "update_policy": {
+                        "default": "pinned",
+                        "enum": [
+                            "pinned",
+                            "watch"
+                        ],
+                        "title": "Update Policy",
+                        "type": "string"
+                    },
                     "include": {
                         "description": "Relative glob patterns selecting files to mount; empty includes all files.",
                         "items": {
@@ -34000,6 +34889,18 @@
                 "title": "CreateTrainingJobImageV1",
                 "type": "object"
             },
+            "CreateTrainingJobOIDCConfigV1": {
+                "properties": {
+                    "enabled": {
+                        "default": false,
+                        "description": "Mount an OIDC bearer token in the training container.",
+                        "title": "Enabled",
+                        "type": "boolean"
+                    }
+                },
+                "title": "CreateTrainingJobOIDCConfigV1",
+                "type": "object"
+            },
             "CreateTrainingJobRuntimeV1": {
                 "description": "Configuration to specify the runtime environment for a training job.",
                 "properties": {
@@ -34104,6 +35005,10 @@
                         ],
                         "default": null,
                         "description": "Configuration for loading checkpoints"
+                    },
+                    "oidc": {
+                        "$ref": "#/components/schemas/CreateTrainingJobOIDCConfigV1",
+                        "description": "Runtime OIDC token configuration."
                     }
                 },
                 "title": "CreateTrainingJobRuntimeV1",
@@ -34180,6 +35085,9 @@
                                     "PATH": "/usr/bin"
                                 },
                                 "load_checkpoint_config": null,
+                                "oidc": {
+                                    "enabled": false
+                                },
                                 "start_commands": [
                                     "python main.py"
                                 ]
@@ -34622,7 +35530,6 @@
                         "items": {
                             "$ref": "#/components/schemas/TrainingBDNMountV1"
                         },
-                        "maxItems": 32,
                         "title": "Mounts",
                         "type": "array"
                     }
@@ -34640,6 +35547,15 @@
                     },
                     "path": {
                         "title": "Path",
+                        "type": "string"
+                    },
+                    "update_policy": {
+                        "default": "pinned",
+                        "enum": [
+                            "pinned",
+                            "watch"
+                        ],
+                        "title": "Update Policy",
                         "type": "string"
                     },
                     "include": {
@@ -35602,6 +36518,33 @@
                     "checkpoints"
                 ],
                 "title": "GetTrainingJobCheckpointsResponseV1",
+                "type": "object"
+            },
+            "TrainingJobCheckpointTombstoneV1": {
+                "description": "A deleted training job checkpoint.",
+                "properties": {
+                    "id": {
+                        "description": "Unique identifier of the deleted checkpoint",
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "training_job_id": {
+                        "description": "Unique identifier of the checkpoint's training job",
+                        "title": "Training Job Id",
+                        "type": "string"
+                    },
+                    "checkpoint_name": {
+                        "description": "Name of the checkpoint",
+                        "title": "Checkpoint Name",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "training_job_id",
+                    "checkpoint_name"
+                ],
+                "title": "TrainingJobCheckpointTombstoneV1",
                 "type": "object"
             },
             "SetTrainingJobCheckpointTtlRequestV1": {
@@ -38072,7 +39015,7 @@
                 "type": "object"
             },
             "LoopsCheckpointSourceResponseV1": {
-                "description": "Where a checkpoint's files are fetched from, and how.",
+                "description": "Where a checkpoint's files are fetched from.",
                 "properties": {
                     "source": {
                         "description": "`s3` means the files endpoint serves presigned URLs for this checkpoint; `volume` carries the ref to pull instead.",
@@ -39001,6 +39944,84 @@
                 "title": "PatchTeamTrainingGpuCapacityResponseV1",
                 "type": "object"
             },
+            "TrainingCheckpointTtlPolicyV1": {
+                "description": "The TTL new checkpoints get when saved without one, and the longest one they can be given.",
+                "properties": {
+                    "default_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "maximum": 315360000,
+                                "minimum": 3600,
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+                        "title": "Default Ttl Seconds"
+                    },
+                    "max_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "maximum": 315360000,
+                                "minimum": 3600,
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+                        "title": "Max Ttl Seconds"
+                    }
+                },
+                "required": [
+                    "default_ttl_seconds",
+                    "max_ttl_seconds"
+                ],
+                "title": "TrainingCheckpointTtlPolicyV1",
+                "type": "object"
+            },
+            "SetTrainingCheckpointTtlPolicyRequestV1": {
+                "description": "A request to set the TTL new checkpoints get when saved without one, and the longest one.",
+                "properties": {
+                    "default_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "maximum": 315360000,
+                                "minimum": 3600,
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+                        "title": "Default Ttl Seconds"
+                    },
+                    "max_ttl_seconds": {
+                        "anyOf": [
+                            {
+                                "maximum": 315360000,
+                                "minimum": 3600,
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+                        "title": "Max Ttl Seconds"
+                    }
+                },
+                "required": [
+                    "default_ttl_seconds",
+                    "max_ttl_seconds"
+                ],
+                "title": "SetTrainingCheckpointTtlPolicyRequestV1",
+                "type": "object"
+            },
             "ActiveJobAtSubmitV1": {
                 "description": "One other job in the same (org, gpu_type) pool that was holding GPU\ncapacity at the moment the target was submitted.",
                 "properties": {
@@ -39387,7 +40408,8 @@
                     "WORKSPACE_MANAGE_ALL",
                     "WORKSPACE_EXPORT_METRICS",
                     "WORKSPACE_INVOKE",
-                    "WORKSPACE_MANAGE_API_KEYS"
+                    "WORKSPACE_MANAGE_API_KEYS",
+                    "SERVICE_ACCOUNT"
                 ],
                 "title": "APIKeyCategory",
                 "type": "string"
@@ -39420,7 +40442,8 @@
                             "WORKSPACE_MANAGE_API_KEYS",
                             "WORKSPACE_EXPORT_METRICS",
                             "WORKSPACE_INVOKE",
-                            "WORKSPACE_MANAGE_ALL"
+                            "WORKSPACE_MANAGE_ALL",
+                            "SERVICE_ACCOUNT"
                         ]
                     },
                     "model_ids": {
@@ -39472,8 +40495,22 @@
                             }
                         ],
                         "default": null,
-                        "description": "Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL or WORKSPACE_MANAGE_API_KEYS keys.",
+                        "description": "Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL, WORKSPACE_MANAGE_API_KEYS, or SERVICE_ACCOUNT keys.",
                         "title": "Team Id"
+                    },
+                    "service_account_id": {
+                        "anyOf": [
+                            {
+                                "minLength": 1,
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "ID of the service account the key acts as. Required for SERVICE_ACCOUNT keys and not allowed for other types. The key has no access of its own: it has the service account's.",
+                        "title": "Service Account Id"
                     }
                 },
                 "required": [
@@ -39530,7 +40567,8 @@
                             "WORKSPACE_MANAGE_API_KEYS",
                             "WORKSPACE_EXPORT_METRICS",
                             "WORKSPACE_INVOKE",
-                            "WORKSPACE_MANAGE_ALL"
+                            "WORKSPACE_MANAGE_ALL",
+                            "SERVICE_ACCOUNT"
                         ]
                     },
                     "model_ids": {
@@ -39612,6 +40650,58 @@
                         ],
                         "default": null,
                         "description": "The user who owns the API key. Only present for personal API keys."
+                    },
+                    "service_account_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "ID of the service account the key acts as. Only present for SERVICE_ACCOUNT keys.",
+                        "title": "Service Account Id"
+                    },
+                    "service_account_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the service account the key acts as. Only present for SERVICE_ACCOUNT keys.",
+                        "title": "Service Account Name"
+                    },
+                    "created_by": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "ID of the user who created the key. Only present for SERVICE_ACCOUNT keys.",
+                        "title": "Created By"
+                    },
+                    "created_by_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Name of the user who created the key. Only present for SERVICE_ACCOUNT keys.",
+                        "title": "Created By Name"
                     }
                 },
                 "required": [
@@ -39700,6 +40790,20 @@
                         "description": "Return only keys created by the authenticated user",
                         "title": "Created By Me",
                         "type": "boolean"
+                    },
+                    "service_account_id": {
+                        "anyOf": [
+                            {
+                                "minLength": 1,
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Return only this service account's keys, which are SERVICE_ACCOUNT keys.",
+                        "title": "Service Account Id"
                     }
                 },
                 "title": "APIKeysRequestV1",
@@ -40551,6 +41655,20 @@
                 "title": "EgressRestrictionsV1",
                 "type": "object"
             },
+            "LLMMetricsEndpointRequestV1": {
+                "additionalProperties": false,
+                "description": "Metrics scraping settings of a BIS-LLM deployment, whose metrics endpoint Baseten manages.",
+                "properties": {
+                    "disable_scraping": {
+                        "default": false,
+                        "description": "If true, stops exporting metrics scraped from this deployment's pods. Platform metrics, its metrics in Baseten, and its autoscaling are unaffected.",
+                        "title": "Disable Scraping",
+                        "type": "boolean"
+                    }
+                },
+                "title": "LLMMetricsEndpointRequestV1",
+                "type": "object"
+            },
             "LLMRuntimeV1": {
                 "properties": {
                     "oidc": {
@@ -40806,6 +41924,43 @@
                         ],
                         "default": null,
                         "description": "Runtime configuration for the deployment"
+                    },
+                    "metrics_endpoint": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LLMMetricsEndpointRequestV1"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Metrics scraping settings for the deployment"
+                    },
+                    "secrets": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.",
+                        "examples": [
+                            {
+                                "DOCKER_REGISTRY_https://index.docker.io/v1/": null
+                            }
+                        ],
+                        "title": "Secrets"
                     },
                     "name": {
                         "description": "Name of the model",
@@ -41064,6 +42219,43 @@
                         ],
                         "default": null,
                         "description": "Runtime configuration for the deployment"
+                    },
+                    "metrics_endpoint": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LLMMetricsEndpointRequestV1"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Metrics scraping settings for the deployment"
+                    },
+                    "secrets": {
+                        "anyOf": [
+                            {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.",
+                        "examples": [
+                            {
+                                "DOCKER_REGISTRY_https://index.docker.io/v1/": null
+                            }
+                        ],
+                        "title": "Secrets"
                     }
                 },
                 "required": [
@@ -42898,6 +44090,11 @@
                         "description": "Model family (e.g., Meta, DeepSeek)",
                         "title": "Model Family"
                     },
+                    "is_openai_marketplace": {
+                        "description": "Whether this usage was billed through an OpenAI Marketplace offer, at Marketplace prices. A model used both ways has a separate item for each.",
+                        "title": "Is Openai Marketplace",
+                        "type": "boolean"
+                    },
                     "subtotal": {
                         "anyOf": [
                             {
@@ -42963,6 +44160,7 @@
                 },
                 "required": [
                     "model_name",
+                    "is_openai_marketplace",
                     "subtotal",
                     "input_tokens",
                     "output_tokens",
@@ -43624,12 +44822,12 @@
                     "LIBRARY_LISTING",
                     "MODEL",
                     "MODEL_API",
-                    "SANDBOX",
                     "SECRET",
                     "SERVICE_ACCOUNT",
-                    "TRAINING_LOOP",
+                    "TRAINING_LOOPS",
                     "TRAINING_PROJECT",
                     "VOLUME",
+                    "WEBHOOK_CONFIG",
                     "WEBHOOK_SECRET"
                 ],
                 "title": "AccessResourceTypeV1",
@@ -44017,13 +45215,14 @@
                 "type": "object"
             },
             "ServiceAccountPresetTypeV1": {
-                "description": "What a service account may do: the workspace API key categories, plus Model APIs.\n\nTemporary: mirrors API key access until fine-grained access control is available, and may be removed.",
+                "description": "What a service account may do: the team and organization API key permissions.\n\nTemporary: mirrors API key access until fine-grained access control is available, and may be removed.",
                 "enum": [
                     "WORKSPACE_MANAGE_ALL",
                     "WORKSPACE_INVOKE",
                     "WORKSPACE_EXPORT_METRICS",
                     "WORKSPACE_MANAGE_API_KEYS",
-                    "WORKSPACE_INVOKE_MODEL_APIS"
+                    "WORKSPACE_INVOKE_MODEL_APIS",
+                    "GRID"
                 ],
                 "title": "ServiceAccountPresetTypeV1",
                 "type": "string"
@@ -46031,6 +47230,26 @@
                 "title": "AccessRoleTombstoneV1",
                 "type": "object"
             },
+            "DeleteAccessRoleRequestV1": {
+                "description": "What happens to the role's assignments when it is deleted.",
+                "properties": {
+                    "replace_with_role_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "ID of a role of the same kind that takes over the role's assignments, with the same subjects and scopes. It can't be an admin role, and a team role must be available in every team the role is assigned in. Omit to delete the assignments with the role.",
+                        "title": "Replace With Role Id"
+                    }
+                },
+                "title": "DeleteAccessRoleRequestV1",
+                "type": "object"
+            },
             "AccessRoleRequestV1": {
                 "properties": {
                     "team_id": {
@@ -46389,6 +47608,18 @@
                 "title": "CheckAccessRequestV1",
                 "type": "object"
             },
+            "AccessCheckDisallowedReasonV1": {
+                "description": "Why an access check doesn't allow the permission: denied, or not answered.",
+                "enum": [
+                    "PERMISSION_DENIED",
+                    "PERMISSION_NOT_AVAILABLE",
+                    "PERMISSION_NOT_FOUND",
+                    "PERMISSION_OUT_OF_SCOPE",
+                    "RESOURCE_NOT_FOUND"
+                ],
+                "title": "AccessCheckDisallowedReasonV1",
+                "type": "string"
+            },
             "AccessCheckResultV1": {
                 "description": "Whether you hold a permission where a check asked about it.",
                 "properties": {
@@ -46421,13 +47652,38 @@
                         "description": "Whether you hold the permission there",
                         "title": "Allowed",
                         "type": "boolean"
+                    },
+                    "disallowed_reason": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/AccessCheckDisallowedReasonV1"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Why the check doesn't allow it: `PERMISSION_DENIED` when you don't hold the permission, or why the check couldn't be answered, such as `RESOURCE_NOT_FOUND` for a resource that was deleted. Null when it's allowed."
+                    },
+                    "disallowed_message": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Why the check doesn't allow it, in words. Null when it's allowed.",
+                        "title": "Disallowed Message"
                     }
                 },
                 "required": [
                     "permission",
                     "team_id",
                     "resource_set",
-                    "allowed"
+                    "allowed",
+                    "disallowed_reason",
+                    "disallowed_message"
                 ],
                 "title": "AccessCheckResultV1",
                 "type": "object"
@@ -47419,6 +48675,19 @@
                             }
                         ],
                         "description": "Provider list prices in USD per 1M tokens, when available."
+                    },
+                    "auto_compact_token_limit": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "default": null,
+                        "description": "Recommended token count for client-side conversation compaction, not model capacity or a server-enforced limit. Intelligent routes use the lowest configured recommendation among their servable models. Null when unset or at or above a known positive context window.",
+                        "title": "Auto Compact Token Limit"
                     },
                     "api_formats": {
                         "description": "API formats the route supports, most preferred first: `messages`, `responses`, `chat_completions`, `gemini`, keeping only the formats the route supports. Never empty.",
@@ -49934,295 +51203,6 @@
                 "title": "GridRouteClassifiersRequestV1",
                 "type": "object"
             },
-            "GridMachineUserV1": {
-                "properties": {
-                    "id": {
-                        "description": "Stable machine user identifier. Grid usage and settings identify the machine user by this ID as its `user_id`.",
-                        "title": "Id",
-                        "type": "string"
-                    },
-                    "name": {
-                        "description": "Name of the machine user, unique within its team.",
-                        "title": "Name",
-                        "type": "string"
-                    },
-                    "team_id": {
-                        "description": "Identifier of the team that owns the machine user.",
-                        "title": "Team Id",
-                        "type": "string"
-                    },
-                    "team_name": {
-                        "description": "Name of the team that owns the machine user.",
-                        "title": "Team Name",
-                        "type": "string"
-                    },
-                    "created_by": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "ID of the user who created the machine user. Null when unknown.",
-                        "title": "Created By"
-                    },
-                    "created_at": {
-                        "description": "Creation time, ISO 8601.",
-                        "format": "date-time",
-                        "title": "Created At",
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "id",
-                    "name",
-                    "team_id",
-                    "team_name",
-                    "created_at"
-                ],
-                "title": "GridMachineUserV1",
-                "type": "object"
-            },
-            "GridMachineUsersResponseV1": {
-                "properties": {
-                    "items": {
-                        "description": "Items in this page.",
-                        "items": {
-                            "$ref": "#/components/schemas/GridMachineUserV1"
-                        },
-                        "title": "Items",
-                        "type": "array"
-                    },
-                    "pagination": {
-                        "$ref": "#/components/schemas/PaginationResponseV1",
-                        "description": "Pagination metadata for the page."
-                    }
-                },
-                "required": [
-                    "items",
-                    "pagination"
-                ],
-                "title": "GridMachineUsersResponseV1",
-                "type": "object"
-            },
-            "GridMachineUsersRequestV1": {
-                "properties": {
-                    "cursor": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "Opaque cursor returned by a previous page. Omit to fetch the first page.",
-                        "title": "Cursor"
-                    },
-                    "limit": {
-                        "default": 100,
-                        "description": "Maximum number of items to return.",
-                        "maximum": 1000,
-                        "minimum": 1,
-                        "title": "Limit",
-                        "type": "integer"
-                    },
-                    "team_id": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "Limit machine users to this team. Without it, every team you administer.",
-                        "title": "Team Id"
-                    }
-                },
-                "title": "GridMachineUsersRequestV1",
-                "type": "object"
-            },
-            "CreateGridMachineUserAPIKeyRequestV1": {
-                "additionalProperties": false,
-                "properties": {
-                    "name": {
-                        "anyOf": [
-                            {
-                                "maxLength": 255,
-                                "minLength": 1,
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "Name of the API key: lowercase letters, numbers, and hyphens, at most 255 characters, and unique among the machine user's active keys. Defaults to a name derived from the machine user's.",
-                        "examples": [
-                            "production"
-                        ],
-                        "title": "Name"
-                    }
-                },
-                "title": "CreateGridMachineUserAPIKeyRequestV1",
-                "type": "object"
-            },
-            "CreateGridMachineUserRequestV1": {
-                "additionalProperties": false,
-                "properties": {
-                    "team_id": {
-                        "anyOf": [
-                            {
-                                "minLength": 1,
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "Identifier of the team that owns the machine user. Defaults to your only team, if you belong to exactly one.",
-                        "examples": [
-                            "abc1234"
-                        ],
-                        "title": "Team Id"
-                    },
-                    "name": {
-                        "description": "Name of the machine user, unique within the team. At most 255 characters.",
-                        "examples": [
-                            "night-shift"
-                        ],
-                        "maxLength": 255,
-                        "minLength": 1,
-                        "title": "Name",
-                        "type": "string"
-                    },
-                    "api_key": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/CreateGridMachineUserAPIKeyRequestV1"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "When set, also creates the machine user's first API key."
-                    }
-                },
-                "required": [
-                    "name"
-                ],
-                "title": "CreateGridMachineUserRequestV1",
-                "type": "object"
-            },
-            "CreatedGridMachineUserV1": {
-                "properties": {
-                    "id": {
-                        "description": "Stable machine user identifier. Grid usage and settings identify the machine user by this ID as its `user_id`.",
-                        "title": "Id",
-                        "type": "string"
-                    },
-                    "name": {
-                        "description": "Name of the machine user, unique within its team.",
-                        "title": "Name",
-                        "type": "string"
-                    },
-                    "team_id": {
-                        "description": "Identifier of the team that owns the machine user.",
-                        "title": "Team Id",
-                        "type": "string"
-                    },
-                    "team_name": {
-                        "description": "Name of the team that owns the machine user.",
-                        "title": "Team Name",
-                        "type": "string"
-                    },
-                    "created_by": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "ID of the user who created the machine user. Null when unknown.",
-                        "title": "Created By"
-                    },
-                    "created_at": {
-                        "description": "Creation time, ISO 8601.",
-                        "format": "date-time",
-                        "title": "Created At",
-                        "type": "string"
-                    },
-                    "api_key": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "The first API key, returned only once. Null unless the request set `api_key`.",
-                        "title": "Api Key"
-                    }
-                },
-                "required": [
-                    "id",
-                    "name",
-                    "team_id",
-                    "team_name",
-                    "created_at"
-                ],
-                "title": "CreatedGridMachineUserV1",
-                "type": "object"
-            },
-            "GridMachineUserTombstoneV1": {
-                "properties": {
-                    "id": {
-                        "description": "Stable identifier of the deleted machine user.",
-                        "title": "Id",
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "id"
-                ],
-                "title": "GridMachineUserTombstoneV1",
-                "type": "object"
-            },
-            "UpdateGridMachineUserRequestV1": {
-                "additionalProperties": false,
-                "properties": {
-                    "name": {
-                        "anyOf": [
-                            {
-                                "maxLength": 255,
-                                "minLength": 1,
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null,
-                        "description": "Name of the machine user, unique within its team. At most 255 characters. Omit to keep it.",
-                        "title": "Name"
-                    }
-                },
-                "title": "UpdateGridMachineUserRequestV1",
-                "type": "object"
-            },
             "EndpointTargetV1": {
                 "description": "One configured upstream target of an endpoint.",
                 "properties": {
@@ -51952,7 +52932,7 @@
                     },
                     "region": {
                         "type": "string",
-                        "description": "Region where the sandbox runs (for example us-pdx-1 or eu-lon-1). When omitted at creation, the default sandbox region is used.",
+                        "description": "Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
                         "example": "us-pdx-1"
                     },
                     "envs": {
@@ -52144,7 +53124,7 @@
                     },
                     "region": {
                         "type": "string",
-                        "description": "Region where the sandbox runs (for example us-pdx-1 or eu-lon-1). When omitted at creation, the default sandbox region is used.",
+                        "description": "Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
                         "example": "us-pdx-1"
                     },
                     "envs": {
@@ -53560,7 +54540,7 @@
                     },
                     "region": {
                         "type": "string",
-                        "description": "Region of the volume. Defaults to the default sandbox region. Sandboxes mounting it must be in the same region.",
+                        "description": "Region of the volume, or auto. Defaults to auto, the closest available region (us-was-1 when the caller's location is unknown). Sandboxes mounting it must be in the same region.",
                         "example": "us-pdx-1"
                     },
                     "labels": {
@@ -53721,7 +54701,7 @@
                     },
                     "region": {
                         "type": "string",
-                        "description": "Region of the drive. Defaults to the default sandbox region.",
+                        "description": "Region of the drive, or auto. Defaults to auto, the closest region where drives are available (us-was-1 when the caller's location is unknown).",
                         "example": "us-pdx-1"
                     },
                     "labels": {
@@ -53823,6 +54803,14 @@
             }
         },
         "parameters": {
+            "id": {
+                "schema": {
+                    "type": "string"
+                },
+                "name": "id",
+                "in": "path",
+                "required": true
+            },
             "volume_sync_id": {
                 "schema": {
                     "type": "string"
@@ -54084,14 +55072,6 @@
                     "type": "string"
                 },
                 "name": "route_classifier_id",
-                "in": "path",
-                "required": true
-            },
-            "machine_user_id": {
-                "schema": {
-                    "type": "string"
-                },
-                "name": "machine_user_id",
                 "in": "path",
                 "required": true
             },

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
@@ -114,6 +114,18 @@ class ContentSearchResponse(BaseModel):
     total: Annotated[int, Field(examples=[5])]
 
 
+class CopyRequest(BaseModel):
+    destination: Annotated[str, Field(examples=["/app/destination"])]
+    noOverwrite: Annotated[bool, Field(examples=[False])] = False
+    source: Annotated[str, Field(examples=["/app/source"])]
+
+
+class CopyResponse(BaseModel):
+    destination: str
+    message: str
+    source: str
+
+
 class DriveMountInfo(BaseModel):
     driveName: str | None = None
     drivePath: str | None = None
@@ -168,10 +180,17 @@ class DriveUnmountResponse(BaseModel):
 
 
 class ErrorResponse(BaseModel):
+    code: Annotated[str | None, Field(examples=["FILE_ALREADY_EXISTS"])] = None
     error: Annotated[str, Field(examples=["Error message"])]
 
 
 class File(BaseModel):
+    content: Annotated[
+        str | None,
+        Field(
+            description="Content is set only by a tree read with content=true, for regular files."
+        ),
+    ] = None
     group: str
     lastModified: str
     name: str
@@ -332,7 +351,28 @@ class ProcessRequest(BaseModel):
     ] = None
     waitForCompletion: Annotated[bool | None, Field(examples=[False])] = None
     waitForPorts: Annotated[list[int] | None, Field(examples=[[3000, 8080]])] = None
-    workingDir: Annotated[str | None, Field(examples=["/home/user"])] = None
+    workingDir: Annotated[
+        str | None,
+        Field(
+            description="Working directory of the command. Created with its missing parents when it does not exist, like `docker run -w`, as the user the command runs as. A path that exists but is not a directory, or that this user may not create, fails with 422.",
+            examples=["/home/user"],
+        ),
+    ] = None
+    callbackSecret: Annotated[
+        str | None,
+        Field(
+            repr=False,
+            description='Key the webhook is signed with (HMAC-SHA256 of the raw body, sent as "X-BASETEN-SIGNATURE: v1=<hex>"). At least 32 characters; required with callbackUrl. Never returned by the API.',
+            examples=["a-random-secret-of-at-least-32-chars"],
+        ),
+    ] = None
+    callbackUrl: Annotated[
+        str | None,
+        Field(
+            description="URL that receives a signed process.exited webhook when the process ends for good (not on auto-restart). Requires callbackSecret.",
+            examples=["https://example.com/hooks/process"],
+        ),
+    ] = None
 
 
 class ProcessResponse(BaseModel):
@@ -425,18 +465,63 @@ class TunnelConfigRequest(BaseModel):
 class UpgradeRequest(BaseModel):
     baseUrl: Annotated[
         str | None,
-        Field(
-            description="Base URL for releases (useful for forks)",
-            examples=["https://github.com/basetenlabs/sandbox/releases"],
-        ),
+        Field(description="Deprecated: custom binary sources are not accepted"),
     ] = None
     version: Annotated[
         str | None,
         Field(
-            description='Version to upgrade to: "latest" (default), "develop", "main", or specific tag like "v1.0.0"',
+            description='Version to upgrade to: "latest" (default) or a release tag like "v0.2.70"',
             examples=["latest"],
         ),
     ] = None
+
+
+class ProcessExitedEvent(BaseModel):
+    type: Annotated[Literal["process.exited"], Field(examples=["process.exited"])]
+    sandbox: Annotated[
+        str | None,
+        Field(
+            description="Name of the sandbox the process ran in, when known",
+            examples=["my-sandbox"],
+        ),
+    ] = None
+    pid: Annotated[str, Field(examples=["1234"])]
+    name: Annotated[str, Field(examples=["my-process"])]
+    command: Annotated[str, Field(examples=["npm run build"])]
+    exitCode: Annotated[int, Field(examples=[0])]
+    status: Annotated[
+        Literal["completed", "failed", "killed", "stopped"] | str,
+        Field(description="Final status of the process", examples=["completed"]),
+    ]
+    startedAt: Annotated[
+        str,
+        Field(description="Start time (RFC 3339)", examples=["2026-01-01T12:00:00Z"]),
+    ]
+    completedAt: Annotated[
+        str | None,
+        Field(description="End time (RFC 3339)", examples=["2026-01-01T12:00:05Z"]),
+    ]
+    timestamp: Annotated[
+        int,
+        Field(
+            description="Send time in Unix seconds. Signed with the body, so use it to reject replayed webhooks",
+            examples=[1767268805],
+        ),
+    ]
+
+
+class ProcessWebhookEvent(RootModel[ProcessExitedEvent | dict[str, Any]]):
+    root: Annotated[
+        Annotated[
+            ProcessExitedEvent,
+            Field(
+                description="Body of any webhook sent to the callbackUrl of POST /process, discriminated on type.",
+                discriminator="type",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
 
 
 class GetCodegenRerankingParams(BaseModel):
@@ -558,11 +643,74 @@ class DeleteFilesystemTreeParams(BaseModel):
     ] = None
 
 
+class GetFilesystemTreeParams(BaseModel):
+    recursive: Annotated[
+        bool | None,
+        Field(
+            description="List every file and directory below the path, not only its direct children (default: false)"
+        ),
+    ] = None
+    content: Annotated[
+        bool | None,
+        Field(
+            description="Include the content of each regular file, as UTF-8 text (default: false)"
+        ),
+    ] = None
+    patterns: Annotated[
+        str | None,
+        Field(
+            description="Comma-separated glob patterns matched against file names (e.g., *.json,*.md). Directories are not filtered."
+        ),
+    ] = None
+    excludeDirs: Annotated[
+        str | None,
+        Field(
+            description="Comma-separated directory names to skip with everything below them (default: none)"
+        ),
+    ] = None
+    excludeHidden: Annotated[
+        bool | None,
+        Field(
+            description="Skip files and directories whose name starts with a dot (default: false)"
+        ),
+    ] = None
+    maxFiles: Annotated[
+        int | None,
+        Field(
+            description="Fail with 422 when more files match (default: 10000 with recursive or content, otherwise unlimited; at most 100000)"
+        ),
+    ] = None
+    maxBytes: Annotated[
+        int | None,
+        Field(
+            description="With content=true, fail with 422 when the matching files hold more bytes (default: 33554432, 32 MiB; at most 268435456, 256 MiB)"
+        ),
+    ] = None
+
+
+class GetProcessWaitParams(BaseModel):
+    timeout: Annotated[
+        int | None,
+        Field(
+            description="Seconds to wait (default and max 119; larger values are capped)"
+        ),
+    ] = None
+
+
+class PostStandbyParams(BaseModel):
+    force: Annotated[
+        bool | None,
+        Field(
+            description="Put the sandbox in standby even while keepAlive processes hold it awake: their holds are released for the standby and taken back once it resumes"
+        ),
+    ] = None
+
+
 class GetWatchFilesystemParams(BaseModel):
     ignore: Annotated[
         str | None,
         Field(
-            description="Comma-separated substrings; events whose full path contains one are skipped"
+            description="Comma-separated substrings; events whose full path contains one are skipped, and matching directories are not watched at all"
         ),
     ] = None
 
@@ -608,6 +756,12 @@ class Directory(BaseModel):
     files: list[File]
     name: str
     path: str
+    recursive: Annotated[
+        bool | None,
+        Field(
+            description="Recursive is true when files and subdirectories hold every level below\npath (tree read with recursive=true). Older APIs ignore that parameter\nand omit this field, so clients can tell a one-level listing apart."
+        ),
+    ] = None
     subdirectories: Annotated[
         list[Subdirectory], Field(description="@name Subdirectories")
     ]

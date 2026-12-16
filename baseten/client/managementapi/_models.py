@@ -206,6 +206,16 @@ class FileSummary(BaseModel):
     ]
 
 
+class GetTelemetryExportConfigParams(BaseModel):
+    export_type: Annotated[
+        Literal["logs", "metrics", "genai_traces"] | str,
+        Field(
+            description="Kind of telemetry export configuration to get",
+            title="Export Type",
+        ),
+    ] = "logs"
+
+
 class GetTeamsParams(BaseModel):
     name: Annotated[
         str | None,
@@ -236,7 +246,7 @@ class GetTeamsUsersParams(BaseModel):
     direct_only: Annotated[
         bool,
         Field(
-            description="When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin",
+            description="When true, includes direct team memberships and unrestricted direct standard team role assignments in `access_roles`, leaving out users whose access comes only from a directory group or from being an organization admin",
             title="Direct Only",
         ),
     ] = False
@@ -697,6 +707,17 @@ class GetTeamsLoopsSamplersParams(BaseModel):
     ] = None
 
 
+class ServiceAccountId(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="Return only this service account's keys, which are SERVICE_ACCOUNT keys.",
+            min_length=1,
+            title="Service Account Id",
+        ),
+    ] = None
+
+
 class GetApiKeysParams(BaseModel):
     type: Annotated[
         Literal[
@@ -706,6 +727,7 @@ class GetApiKeysParams(BaseModel):
             "WORKSPACE_EXPORT_METRICS",
             "WORKSPACE_INVOKE",
             "WORKSPACE_MANAGE_API_KEYS",
+            "SERVICE_ACCOUNT",
         ]
         | str
         | None,
@@ -718,6 +740,13 @@ class GetApiKeysParams(BaseModel):
             title="Created By Me",
         ),
     ] = False
+    service_account_id: Annotated[
+        ServiceAccountId | None,
+        Field(
+            description="Return only this service account's keys, which are SERVICE_ACCOUNT keys.",
+            title="Service Account Id",
+        ),
+    ] = None
 
 
 class GetModelApisParams(BaseModel):
@@ -938,6 +967,16 @@ class GetAccessRolesParams(BaseModel):
     name: Annotated[
         str | None,
         Field(description="Lists only the roles with this name", title="Name"),
+    ] = None
+
+
+class DeleteAccessRolesParams(BaseModel):
+    replace_with_role_id: Annotated[
+        str | None,
+        Field(
+            description="ID of a role of the same kind that takes over the role's assignments, with the same subjects and scopes. It can't be an admin role, and a team role must be available in every team the role is assigned in. Omit to delete the assignments with the role.",
+            title="Replace With Role Id",
+        ),
     ] = None
 
 
@@ -1206,32 +1245,6 @@ class GetGridRouteClassifiersParams(BaseModel):
             title="Limit",
         ),
     ] = 100
-
-
-class GetGridMachineUsersParams(BaseModel):
-    cursor: Annotated[
-        str | None,
-        Field(
-            description="Opaque cursor returned by a previous page. Omit to fetch the first page.",
-            title="Cursor",
-        ),
-    ] = None
-    limit: Annotated[
-        int,
-        Field(
-            description="Maximum number of items to return.",
-            ge=1,
-            le=1000,
-            title="Limit",
-        ),
-    ] = 100
-    team_id: Annotated[
-        str | None,
-        Field(
-            description="Limit machine users to this team. Without it, every team you administer.",
-            title="Team Id",
-        ),
-    ] = None
 
 
 class GetSandboxLogsParams(BaseModel):
@@ -1716,6 +1729,161 @@ class DeleteImageTagParams(BaseModel):
             description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
             min_length=1,
         ),
+    ] = None
+
+
+class TelemetryExportConfig(BaseModel):
+    id: Annotated[
+        str,
+        Field(description="Unique identifier of the export configuration", title="Id"),
+    ]
+    export_type: Annotated[
+        Literal["logs", "metrics", "genai_traces"] | str,
+        Field(
+            description="Kind of telemetry the configuration exports",
+            title="Export Type",
+        ),
+    ]
+    endpoint: Annotated[str, Field(description="OTLP endpoint", title="Endpoint")]
+    protocol: Annotated[
+        str, Field(description="OTLP protocol (otlp_http supported)", title="Protocol")
+    ]
+    metrics_temporality: Annotated[
+        Literal["cumulative", "delta"] | str | None,
+        Field(
+            description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types.",
+            title="Metrics Temporality",
+        ),
+    ] = None
+    auth_header_name: Annotated[
+        str, Field(description="Authentication header name", title="Auth Header Name")
+    ]
+    additional_headers: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Up to 3 additional HTTP headers sent with each export request",
+            title="Additional Headers",
+        ),
+    ] = None
+    enabled: Annotated[
+        bool, Field(description="Whether exporting is enabled", title="Enabled")
+    ]
+    created_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="Time the configuration was created in ISO 8601 format",
+            title="Created At",
+        ),
+    ]
+
+
+class CreateTelemetryExportConfigRequest(BaseModel):
+    export_type: Annotated[
+        Literal["logs", "metrics", "genai_traces"] | str,
+        Field(
+            description="Kind of telemetry to export. An organization has at most one configuration per kind.",
+            title="Export Type",
+        ),
+    ] = "logs"
+    endpoint: Annotated[
+        str,
+        Field(
+            description="OTLP endpoint",
+            examples=["https://otel.example.com:4318"],
+            title="Endpoint",
+        ),
+    ]
+    protocol: Annotated[
+        Literal["otlp_http"] | str,
+        Field(description="OTLP protocol (otlp_http supported)", title="Protocol"),
+    ] = "otlp_http"
+    metrics_temporality: Annotated[
+        Literal["cumulative", "delta"] | str,
+        Field(
+            description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)",
+            title="Metrics Temporality",
+        ),
+    ] = "cumulative"
+    auth_header_name: Annotated[
+        str,
+        Field(
+            description="Authentication header name",
+            examples=["DD-API-KEY"],
+            title="Auth Header Name",
+        ),
+    ]
+    auth_header_value: Annotated[
+        str,
+        Field(
+            description="Authentication header value",
+            examples=["my-api-key-123"],
+            title="Auth Header Value",
+        ),
+    ]
+    additional_headers: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Up to 3 additional HTTP headers sent with each export request",
+            title="Additional Headers",
+        ),
+    ] = None
+    enabled: Annotated[
+        bool, Field(description="Whether exporting is enabled", title="Enabled")
+    ]
+    enroll_existing_deployments: Annotated[
+        bool,
+        Field(
+            description="For a metrics export: also enroll the organization's existing deployments. A one-time action that is not stored. New deployments are enrolled automatically.",
+            title="Enroll Existing Deployments",
+        ),
+    ] = False
+
+
+class PatchTelemetryExportConfigRequest(BaseModel):
+    endpoint: Annotated[
+        str | None,
+        Field(
+            description="OTLP endpoint",
+            examples=["https://otel.example.com:4318"],
+            title="Endpoint",
+        ),
+    ] = None
+    protocol: Annotated[
+        Literal["otlp_http"] | str | None,
+        Field(description="OTLP protocol (otlp_http supported)", title="Protocol"),
+    ] = None
+    metrics_temporality: Annotated[
+        Literal["cumulative", "delta"] | str | None,
+        Field(
+            description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)",
+            title="Metrics Temporality",
+        ),
+    ] = None
+    auth_header_name: Annotated[
+        str | None,
+        Field(
+            description="Authentication header name",
+            examples=["DD-API-KEY"],
+            title="Auth Header Name",
+        ),
+    ] = None
+    auth_header_value: Annotated[
+        str | None,
+        Field(
+            description="Authentication header value",
+            examples=["my-api-key-123"],
+            title="Auth Header Value",
+        ),
+    ] = None
+    additional_headers: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Up to 3 additional HTTP headers sent with each export request",
+            title="Additional Headers",
+        ),
+    ] = None
+    enabled: Annotated[
+        bool | None, Field(description="Whether exporting is enabled", title="Enabled")
     ] = None
 
 
@@ -3213,6 +3381,11 @@ class UpdateTeamRequest(BaseModel):
     ] = None
 
 
+class TeamUserAccessRole(BaseModel):
+    id: Annotated[str, Field(description="Identifier of the assigned role", title="Id")]
+    name: Annotated[str, Field(description="Name of the assigned role", title="Name")]
+
+
 class TeamUser(BaseModel):
     team_id: Annotated[
         str, Field(description="Unique identifier of the team", title="Team Id")
@@ -3234,13 +3407,20 @@ class TeamUser(BaseModel):
     direct_team_role: Annotated[
         Literal["TEAM_VIEWER", "TEAM_MEMBER", "TEAM_ADMIN"] | str | None,
         Field(
-            description="Team role given to the user on this team; null when their access comes only from a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available."
+            description="Team role set through direct membership. Null when access comes only from catalog roles, a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available."
         ),
     ]
+    access_roles: Annotated[
+        list[TeamUserAccessRole] | None,
+        Field(
+            description="Catalog roles assigned directly to this user across the whole team. Assignments limited to specific resources or environments are omitted.",
+            title="Access Roles",
+        ),
+    ] = None
     effective_team_role: Annotated[
         Literal["TEAM_VIEWER", "TEAM_MEMBER", "TEAM_ADMIN", "ADMIN"] | str,
         Field(
-            description="Team role that applies: the strongest of the direct team role and the user's directory groups' team roles on this team, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available.",
+            description="Team role that applies: the strongest of the direct team role and the user's directory groups' and assigned built-in team roles, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available.",
             title="TeamEffectiveRoleV1",
         ),
     ]
@@ -3798,6 +3978,7 @@ class AuditLogEventApiKeyCreated(BaseModel):
             "INVOKE_ALL_SHARED_ENDPOINTS_SERVICE_ACCOUNT",
             "INVOKE_ALLOWED_SHARED_ENDPOINTS_SERVICE_ACCOUNT",
             "INVOKE_ALL_ROUTES",
+            "NAMED_SERVICE_ACCOUNT",
         ]
         | str,
         Field(
@@ -3825,6 +4006,7 @@ class AuditLogEventApiKeyDeleted(BaseModel):
             "INVOKE_ALL_SHARED_ENDPOINTS_SERVICE_ACCOUNT",
             "INVOKE_ALLOWED_SHARED_ENDPOINTS_SERVICE_ACCOUNT",
             "INVOKE_ALL_ROUTES",
+            "NAMED_SERVICE_ACCOUNT",
         ]
         | str,
         Field(
@@ -4373,6 +4555,45 @@ class AuditLogEventIdentityProviderUpdated(BaseModel):
     ]
 
 
+class AuditLogEventLoopsCheckpointTtlUpdated(BaseModel):
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
+    ]
+    expires_at: Annotated[
+        str | None,
+        Field(
+            description="When the checkpoint now expires, in ISO 8601. Null means it never expires.",
+            title="Expires At",
+        ),
+    ] = None
+    previous_expires_at: Annotated[
+        str | None,
+        Field(
+            description="When the checkpoint expired before the change, in ISO 8601. Null means never.",
+            title="Previous Expires At",
+        ),
+    ] = None
+    event_type: Annotated[
+        Literal["LOOPS_CHECKPOINT_TTL_UPDATED"], Field(title="Event Type")
+    ]
+    loops_checkpoint_id: Annotated[
+        str, Field(description="ID of the checkpoint.", title="Loops Checkpoint Id")
+    ]
+    loops_run_id: Annotated[
+        str,
+        Field(
+            description="ID of the Loops run that saved the checkpoint.",
+            title="Loops Run Id",
+        ),
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+
+
 class AuditLogEventModelDeleted(BaseModel):
     event_type: Annotated[Literal["MODEL_DELETED"], Field(title="Event Type")]
     model_id: Annotated[str, Field(title="Model Id")]
@@ -4483,6 +4704,43 @@ class AuditLogEventOrganizationApiKeySettingsUpdated(BaseModel):
     ]
 
 
+class AuditLogEventOrganizationCheckpointTtlPolicyUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED"], Field(title="Event Type")
+    ]
+    organization_id: Annotated[
+        str, Field(description="ID of the organization.", title="Organization Id")
+    ]
+    default_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="TTL new checkpoints get, in seconds. Null means none.",
+            title="Default Ttl Seconds",
+        ),
+    ] = None
+    max_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="Longest TTL a checkpoint can be given, in seconds. Null means no limit.",
+            title="Max Ttl Seconds",
+        ),
+    ] = None
+    previous_default_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="Default TTL before the change, in seconds.",
+            title="Previous Default Ttl Seconds",
+        ),
+    ] = None
+    previous_max_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="Maximum TTL before the change, in seconds.",
+            title="Previous Max Ttl Seconds",
+        ),
+    ] = None
+
+
 class AuditLogEventPredefinedIdentityProviderConfig(BaseModel):
     kind: Annotated[
         str,
@@ -4569,7 +4827,13 @@ class AuditLogEventRequireGroupBasedAdminsEnabled(BaseModel):
 
 class AuditLogEventRoleAssignmentDeleted(BaseModel):
     event_type: Annotated[Literal["ROLE_ASSIGNMENT_DELETED"], Field(title="Event Type")]
-    role_assignment_id: Annotated[str, Field(title="Role Assignment Id")]
+    role_assignment_id: Annotated[
+        str,
+        Field(
+            description="ID of the assignment. Direct memberships have a stable audit-only ID prefixed with `membership:`; other assignments use their role assignment record ID.",
+            title="Role Assignment Id",
+        ),
+    ]
     role_id: Annotated[str, Field(title="Role Id")]
     role_name: Annotated[str | None, Field(title="Role Name")] = None
     subject_type: Annotated[
@@ -4722,7 +4986,8 @@ class AuditLogEventTelemetryExportCreated(BaseModel):
         str, Field(title="Telemetry Export Configuration Id")
     ]
     export_type: Annotated[
-        Literal["logs", "metrics"] | str | None, Field(title="Export Type")
+        Literal["logs", "metrics", "genai_traces"] | str | None,
+        Field(title="Export Type"),
     ]
     event_type: Annotated[
         Literal["TELEMETRY_EXPORT_CREATED"], Field(title="Event Type")
@@ -4741,7 +5006,8 @@ class AuditLogEventTelemetryExportDeleted(BaseModel):
         str, Field(title="Telemetry Export Configuration Id")
     ]
     export_type: Annotated[
-        Literal["logs", "metrics"] | str | None, Field(title="Export Type")
+        Literal["logs", "metrics", "genai_traces"] | str | None,
+        Field(title="Export Type"),
     ]
     event_type: Annotated[
         Literal["TELEMETRY_EXPORT_DELETED"], Field(title="Event Type")
@@ -4753,13 +5019,105 @@ class AuditLogEventTelemetryExportUpdated(BaseModel):
         str, Field(title="Telemetry Export Configuration Id")
     ]
     export_type: Annotated[
-        Literal["logs", "metrics"] | str | None, Field(title="Export Type")
+        Literal["logs", "metrics", "genai_traces"] | str | None,
+        Field(title="Export Type"),
     ]
     event_type: Annotated[
         Literal["TELEMETRY_EXPORT_UPDATED"], Field(title="Event Type")
     ]
     credential_rotated: Annotated[bool, Field(title="Credential Rotated")]
     enabled: Annotated[bool | None, Field(title="Enabled")]
+
+
+class AuditLogEventTrainingJobCheckpointTtlUpdated(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
+    ]
+    expires_at: Annotated[
+        str | None,
+        Field(
+            description="When the checkpoint now expires, in ISO 8601. Null means it never expires.",
+            title="Expires At",
+        ),
+    ] = None
+    previous_expires_at: Annotated[
+        str | None,
+        Field(
+            description="When the checkpoint expired before the change, in ISO 8601. Null means never.",
+            title="Previous Expires At",
+        ),
+    ] = None
+    event_type: Annotated[
+        Literal["TRAINING_JOB_CHECKPOINT_TTL_UPDATED"], Field(title="Event Type")
+    ]
+    training_job_checkpoint_id: Annotated[
+        str,
+        Field(description="ID of the checkpoint.", title="Training Job Checkpoint Id"),
+    ]
+    training_job_id: Annotated[
+        str,
+        Field(
+            description="ID of the training job that saved the checkpoint.",
+            title="Training Job Id",
+        ),
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+
+
+class AuditLogEventTrainingJobCreated(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    training_job_id: Annotated[
+        str, Field(description="ID of the training job.", title="Training Job Id")
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    event_type: Annotated[Literal["TRAINING_JOB_CREATED"], Field(title="Event Type")]
+
+
+class AuditLogEventTrainingProjectCreated(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    event_type: Annotated[
+        Literal["TRAINING_PROJECT_CREATED"], Field(title="Event Type")
+    ]
 
 
 class AuditLogEventTrustRuleCreated(BaseModel):
@@ -4872,6 +5230,44 @@ class AuditLogEventVolumeDeleted(BaseModel):
     namespace: Annotated[str, Field(title="Namespace")]
     volume_name: Annotated[str, Field(title="Volume Name")]
     versions_deleted: Annotated[int, Field(title="Versions Deleted")]
+
+
+class AuditLogEventVolumeSyncCanceled(BaseModel):
+    volume_ref: Annotated[str, Field(title="Volume Ref")]
+    hosting: Annotated[
+        str,
+        Field(
+            description="Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.",
+            title="Hosting",
+        ),
+    ] = "BASETEN_CLOUD"
+    event_type: Annotated[Literal["VOLUME_SYNC_CANCELED"], Field(title="Event Type")]
+    sync_id: Annotated[
+        str,
+        Field(
+            description="ID of the volume sync, as the volume syncs API returns it.",
+            title="Sync Id",
+        ),
+    ]
+
+
+class AuditLogEventVolumeSyncCreated(BaseModel):
+    volume_ref: Annotated[str, Field(title="Volume Ref")]
+    hosting: Annotated[
+        str,
+        Field(
+            description="Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.",
+            title="Hosting",
+        ),
+    ] = "BASETEN_CLOUD"
+    event_type: Annotated[Literal["VOLUME_SYNC_CREATED"], Field(title="Event Type")]
+    sync_id: Annotated[
+        str,
+        Field(
+            description="ID of the volume sync, as the volume syncs API returns it.",
+            title="Sync Id",
+        ),
+    ]
 
 
 class AuditLogEventVolumeTagDeleted(BaseModel):
@@ -5846,7 +6242,7 @@ class StartupSummary(BaseModel):
     total_duration_ms: Annotated[
         StartupPercentiles,
         Field(
-            description="Durations of whole startups, sampled from the 1,000 most recent in the window."
+            description="Durations of whole startups, sampled from the 5,000 most recent in the window."
         ),
     ]
     phase_duration_ms: Annotated[
@@ -6727,6 +7123,9 @@ class UpsertTrainingProjectRequest(BaseModel):
 class TrainingBDNMountResponse(BaseModel):
     source: Annotated[str, Field(title="Source")]
     path: Annotated[str, Field(title="Path")]
+    update_policy: Annotated[
+        Literal["pinned", "watch"] | str, Field(title="Update Policy")
+    ] = "pinned"
     include: Annotated[
         list[str] | None,
         Field(
@@ -6838,6 +7237,16 @@ class CreateTrainingJobCompute(BaseModel):
     ] = "standard"
 
 
+class CreateTrainingJobOIDCConfig(BaseModel):
+    enabled: Annotated[
+        bool,
+        Field(
+            description="Mount an OIDC bearer token in the training container.",
+            title="Enabled",
+        ),
+    ] = False
+
+
 class GcpOidcDockerAuth(BaseModel):
     service_account: Annotated[
         str,
@@ -6904,6 +7313,9 @@ class TrainingBDNMount(BaseModel):
     )
     source: Annotated[str, Field(title="Source")]
     path: Annotated[str, Field(title="Path")]
+    update_policy: Annotated[
+        Literal["pinned", "watch"] | str, Field(title="Update Policy")
+    ] = "pinned"
     include: Annotated[
         list[str] | None,
         Field(
@@ -7169,6 +7581,23 @@ class TrainingJobCheckpoint(BaseModel):
             description="When the checkpoint expires and is deleted. Null means it never expires.",
             title="Expires At",
         ),
+    ]
+
+
+class TrainingJobCheckpointTombstone(BaseModel):
+    id: Annotated[
+        str,
+        Field(description="Unique identifier of the deleted checkpoint", title="Id"),
+    ]
+    training_job_id: Annotated[
+        str,
+        Field(
+            description="Unique identifier of the checkpoint's training job",
+            title="Training Job Id",
+        ),
+    ]
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint", title="Checkpoint Name")
     ]
 
 
@@ -8657,6 +9086,64 @@ class PatchTeamTrainingGpuCapacityResponse(BaseModel):
     ]
 
 
+class DefaultTtlSeconds(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+            ge=3600,
+            le=315360000,
+            title="Default Ttl Seconds",
+        ),
+    ]
+
+
+class MaxTtlSeconds(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+            ge=3600,
+            le=315360000,
+            title="Max Ttl Seconds",
+        ),
+    ]
+
+
+class TrainingCheckpointTtlPolicy(BaseModel):
+    default_ttl_seconds: Annotated[
+        DefaultTtlSeconds | None,
+        Field(
+            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+            title="Default Ttl Seconds",
+        ),
+    ]
+    max_ttl_seconds: Annotated[
+        MaxTtlSeconds | None,
+        Field(
+            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+            title="Max Ttl Seconds",
+        ),
+    ]
+
+
+class SetTrainingCheckpointTtlPolicyRequest(BaseModel):
+    default_ttl_seconds: Annotated[
+        DefaultTtlSeconds | None,
+        Field(
+            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+            title="Default Ttl Seconds",
+        ),
+    ]
+    max_ttl_seconds: Annotated[
+        MaxTtlSeconds | None,
+        Field(
+            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+            title="Max Ttl Seconds",
+        ),
+    ]
+
+
 class ActiveJobAtSubmit(BaseModel):
     training_job_id: Annotated[
         str,
@@ -8874,9 +9361,20 @@ class TeamId3(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
-            description="Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL or WORKSPACE_MANAGE_API_KEYS keys.",
+            description="Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL, WORKSPACE_MANAGE_API_KEYS, or SERVICE_ACCOUNT keys.",
             min_length=1,
             title="Team Id",
+        ),
+    ] = None
+
+
+class ServiceAccountId1(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="ID of the service account the key acts as. Required for SERVICE_ACCOUNT keys and not allowed for other types. The key has no access of its own: it has the service account's.",
+            min_length=1,
+            title="Service Account Id",
         ),
     ] = None
 
@@ -8898,6 +9396,7 @@ class CreateAPIKeyRequest(BaseModel):
             "WORKSPACE_EXPORT_METRICS",
             "WORKSPACE_INVOKE",
             "WORKSPACE_MANAGE_API_KEYS",
+            "SERVICE_ACCOUNT",
         ]
         | str,
         Field(
@@ -8909,6 +9408,7 @@ class CreateAPIKeyRequest(BaseModel):
                 "WORKSPACE_EXPORT_METRICS",
                 "WORKSPACE_INVOKE",
                 "WORKSPACE_MANAGE_ALL",
+                "SERVICE_ACCOUNT",
             ],
             title="APIKeyCategory",
         ),
@@ -8932,8 +9432,15 @@ class CreateAPIKeyRequest(BaseModel):
     team_id: Annotated[
         TeamId3 | None,
         Field(
-            description="Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL or WORKSPACE_MANAGE_API_KEYS keys.",
+            description="Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL, WORKSPACE_MANAGE_API_KEYS, or SERVICE_ACCOUNT keys.",
             title="Team Id",
+        ),
+    ] = None
+    service_account_id: Annotated[
+        ServiceAccountId1 | None,
+        Field(
+            description="ID of the service account the key acts as. Required for SERVICE_ACCOUNT keys and not allowed for other types. The key has no access of its own: it has the service account's.",
+            title="Service Account Id",
         ),
     ] = None
 
@@ -9126,6 +9633,19 @@ class EgressRestrictions(BaseModel):
             title="Ip Allow List",
         ),
     ] = None
+
+
+class LLMMetricsEndpointRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    disable_scraping: Annotated[
+        bool,
+        Field(
+            description="If true, stops exporting metrics scraped from this deployment's pods. Platform metrics, its metrics in Baseten, and its autoscaling are unaffected.",
+            title="Disable Scraping",
+        ),
+    ] = False
 
 
 class RuntimeOidc(BaseModel):
@@ -9827,6 +10347,13 @@ class ModelApiItem(BaseModel):
         str | None,
         Field(description="Model family (e.g., Meta, DeepSeek)", title="Model Family"),
     ] = None
+    is_openai_marketplace: Annotated[
+        bool,
+        Field(
+            description="Whether this usage was billed through an OpenAI Marketplace offer, at Marketplace prices. A model used both ways has a separate item for each.",
+            title="Is Openai Marketplace",
+        ),
+    ]
     subtotal: Annotated[
         float | Subtotal10,
         Field(description="Subtotal cost in dollars for this model", title="Subtotal"),
@@ -10042,12 +10569,12 @@ class AccessResource(BaseModel):
             "LIBRARY_LISTING",
             "MODEL",
             "MODEL_API",
-            "SANDBOX",
             "SECRET",
             "SERVICE_ACCOUNT",
-            "TRAINING_LOOP",
+            "TRAINING_LOOPS",
             "TRAINING_PROJECT",
             "VOLUME",
+            "WEBHOOK_CONFIG",
             "WEBHOOK_SECRET",
         ]
         | str,
@@ -10210,6 +10737,7 @@ class ServiceAccountPresetPermissionsRequest(BaseModel):
             "WORKSPACE_EXPORT_METRICS",
             "WORKSPACE_MANAGE_API_KEYS",
             "WORKSPACE_INVOKE_MODEL_APIS",
+            "GRID",
         ]
         | str,
         Field(
@@ -10962,12 +11490,12 @@ class AccessPermissionCategory(BaseModel):
                 "LIBRARY_LISTING",
                 "MODEL",
                 "MODEL_API",
-                "SANDBOX",
                 "SECRET",
                 "SERVICE_ACCOUNT",
-                "TRAINING_LOOP",
+                "TRAINING_LOOPS",
                 "TRAINING_PROJECT",
                 "VOLUME",
+                "WEBHOOK_CONFIG",
                 "WEBHOOK_SECRET",
             ]
             | str
@@ -11210,12 +11738,12 @@ class AccessResourceRequest(BaseModel):
             "LIBRARY_LISTING",
             "MODEL",
             "MODEL_API",
-            "SANDBOX",
             "SECRET",
             "SERVICE_ACCOUNT",
-            "TRAINING_LOOP",
+            "TRAINING_LOOPS",
             "TRAINING_PROJECT",
             "VOLUME",
+            "WEBHOOK_CONFIG",
             "WEBHOOK_SECRET",
         ]
         | str,
@@ -11359,6 +11887,27 @@ class AccessCheckResult(BaseModel):
     allowed: Annotated[
         bool,
         Field(description="Whether you hold the permission there", title="Allowed"),
+    ]
+    disallowed_reason: Annotated[
+        Literal[
+            "PERMISSION_DENIED",
+            "PERMISSION_NOT_AVAILABLE",
+            "PERMISSION_NOT_FOUND",
+            "PERMISSION_OUT_OF_SCOPE",
+            "RESOURCE_NOT_FOUND",
+        ]
+        | str
+        | None,
+        Field(
+            description="Why the check doesn't allow it: `PERMISSION_DENIED` when you don't hold the permission, or why the check couldn't be answered, such as `RESOURCE_NOT_FOUND` for a resource that was deleted. Null when it's allowed."
+        ),
+    ]
+    disallowed_message: Annotated[
+        str | None,
+        Field(
+            description="Why the check doesn't allow it, in words. Null when it's allowed.",
+            title="Disallowed Message",
+        ),
     ]
 
 
@@ -12725,203 +13274,6 @@ class GridRouteClassifiersResponse(BaseModel):
     ]
 
 
-class GridMachineUser(BaseModel):
-    id: Annotated[
-        str,
-        Field(
-            description="Stable machine user identifier. Grid usage and settings identify the machine user by this ID as its `user_id`.",
-            title="Id",
-        ),
-    ]
-    name: Annotated[
-        str,
-        Field(
-            description="Name of the machine user, unique within its team.",
-            title="Name",
-        ),
-    ]
-    team_id: Annotated[
-        str,
-        Field(
-            description="Identifier of the team that owns the machine user.",
-            title="Team Id",
-        ),
-    ]
-    team_name: Annotated[
-        str,
-        Field(
-            description="Name of the team that owns the machine user.",
-            title="Team Name",
-        ),
-    ]
-    created_by: Annotated[
-        str | None,
-        Field(
-            description="ID of the user who created the machine user. Null when unknown.",
-            title="Created By",
-        ),
-    ] = None
-    created_at: Annotated[
-        AwareDatetime, Field(description="Creation time, ISO 8601.", title="Created At")
-    ]
-
-
-class GridMachineUsersResponse(BaseModel):
-    items: Annotated[
-        list[GridMachineUser], Field(description="Items in this page.", title="Items")
-    ]
-    pagination: Annotated[
-        PaginationResponse, Field(description="Pagination metadata for the page.")
-    ]
-
-
-class Name14(RootModel[str]):
-    root: Annotated[
-        str | None,
-        Field(
-            description="Name of the API key: lowercase letters, numbers, and hyphens, at most 255 characters, and unique among the machine user's active keys. Defaults to a name derived from the machine user's.",
-            examples=["production"],
-            max_length=255,
-            min_length=1,
-            title="Name",
-        ),
-    ] = None
-
-
-class CreateGridMachineUserAPIKeyRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    name: Annotated[
-        Name14 | None,
-        Field(
-            description="Name of the API key: lowercase letters, numbers, and hyphens, at most 255 characters, and unique among the machine user's active keys. Defaults to a name derived from the machine user's.",
-            examples=["production"],
-            title="Name",
-        ),
-    ] = None
-
-
-class TeamId8(RootModel[str]):
-    root: Annotated[
-        str | None,
-        Field(
-            description="Identifier of the team that owns the machine user. Defaults to your only team, if you belong to exactly one.",
-            examples=["abc1234"],
-            min_length=1,
-            title="Team Id",
-        ),
-    ] = None
-
-
-class CreateGridMachineUserRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    team_id: Annotated[
-        TeamId8 | None,
-        Field(
-            description="Identifier of the team that owns the machine user. Defaults to your only team, if you belong to exactly one.",
-            examples=["abc1234"],
-            title="Team Id",
-        ),
-    ] = None
-    name: Annotated[
-        str,
-        Field(
-            description="Name of the machine user, unique within the team. At most 255 characters.",
-            examples=["night-shift"],
-            max_length=255,
-            min_length=1,
-            title="Name",
-        ),
-    ]
-    api_key: Annotated[
-        CreateGridMachineUserAPIKeyRequest | None,
-        Field(description="When set, also creates the machine user's first API key."),
-    ] = None
-
-
-class CreatedGridMachineUser(BaseModel):
-    id: Annotated[
-        str,
-        Field(
-            description="Stable machine user identifier. Grid usage and settings identify the machine user by this ID as its `user_id`.",
-            title="Id",
-        ),
-    ]
-    name: Annotated[
-        str,
-        Field(
-            description="Name of the machine user, unique within its team.",
-            title="Name",
-        ),
-    ]
-    team_id: Annotated[
-        str,
-        Field(
-            description="Identifier of the team that owns the machine user.",
-            title="Team Id",
-        ),
-    ]
-    team_name: Annotated[
-        str,
-        Field(
-            description="Name of the team that owns the machine user.",
-            title="Team Name",
-        ),
-    ]
-    created_by: Annotated[
-        str | None,
-        Field(
-            description="ID of the user who created the machine user. Null when unknown.",
-            title="Created By",
-        ),
-    ] = None
-    created_at: Annotated[
-        AwareDatetime, Field(description="Creation time, ISO 8601.", title="Created At")
-    ]
-    api_key: Annotated[
-        str | None,
-        Field(
-            description="The first API key, returned only once. Null unless the request set `api_key`.",
-            title="Api Key",
-        ),
-    ] = None
-
-
-class GridMachineUserTombstone(BaseModel):
-    id: Annotated[
-        str,
-        Field(description="Stable identifier of the deleted machine user.", title="Id"),
-    ]
-
-
-class Name15(RootModel[str]):
-    root: Annotated[
-        str | None,
-        Field(
-            description="Name of the machine user, unique within its team. At most 255 characters. Omit to keep it.",
-            max_length=255,
-            min_length=1,
-            title="Name",
-        ),
-    ] = None
-
-
-class UpdateGridMachineUserRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    name: Annotated[
-        Name15 | None,
-        Field(
-            description="Name of the machine user, unique within its team. At most 255 characters. Omit to keep it.",
-            title="Name",
-        ),
-    ] = None
-
-
 class VertexTargetConfig(BaseModel):
     project_id: Annotated[
         str,
@@ -13180,7 +13532,7 @@ class EffectiveRateLimit(BaseModel):
     ]
 
 
-class Name16(RootModel[str]):
+class Name14(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
@@ -13194,7 +13546,7 @@ class Name16(RootModel[str]):
 
 class GroupMetadata(BaseModel):
     name: Annotated[
-        Name16 | None,
+        Name14 | None,
         Field(
             description="Optional display name for the group.",
             examples=["Acme prod"],
@@ -13298,7 +13650,7 @@ class CreateGroupHierarchy(BaseModel):
 
 class UpdateGroupMetadata(BaseModel):
     name: Annotated[
-        Name16 | None,
+        Name14 | None,
         Field(
             description="Optional display name for the group.",
             examples=["Acme prod"],
@@ -13992,7 +14344,7 @@ class CreateSandboxVolumeRequest(BaseModel):
     region: Annotated[
         str | None,
         Field(
-            description="Region of the volume. Defaults to the default sandbox region. Sandboxes mounting it must be in the same region.",
+            description="Region of the volume, or auto. Defaults to auto, the closest available region (us-was-1 when the caller's location is unknown). Sandboxes mounting it must be in the same region.",
             examples=["us-pdx-1"],
         ),
     ] = None
@@ -14088,7 +14440,7 @@ class CreateDriveRequest(BaseModel):
     region: Annotated[
         str | None,
         Field(
-            description="Region of the drive. Defaults to the default sandbox region.",
+            description="Region of the drive, or auto. Defaults to auto, the closest region where drives are available (us-was-1 when the caller's location is unknown).",
             examples=["us-pdx-1"],
         ),
     ] = None
@@ -14351,6 +14703,8 @@ class GetAuditLogsParams(BaseModel):
                 "TELEMETRY_EXPORT",
                 "WORKLOAD_IDENTITY",
                 "ACCESS_CONTROL",
+                "TRAINING_JOBS",
+                "LOOPS",
             ]
             | str
         ]
@@ -14467,6 +14821,8 @@ class GetModelsAuditLogsParams(BaseModel):
                 "TELEMETRY_EXPORT",
                 "WORKLOAD_IDENTITY",
                 "ACCESS_CONTROL",
+                "TRAINING_JOBS",
+                "LOOPS",
             ]
             | str
         ]
@@ -15023,6 +15379,8 @@ class GetChainsAuditLogsParams(BaseModel):
                 "TELEMETRY_EXPORT",
                 "WORKLOAD_IDENTITY",
                 "ACCESS_CONTROL",
+                "TRAINING_JOBS",
+                "LOOPS",
             ]
             | str
         ]
@@ -16343,6 +16701,100 @@ class AuditLogEventServiceAccountCreated(BaseModel):
     ] = None
 
 
+class AuditLogEventTrainingJobDeleted(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    training_job_id: Annotated[
+        str, Field(description="ID of the training job.", title="Training Job Id")
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    event_type: Annotated[Literal["TRAINING_JOB_DELETED"], Field(title="Event Type")]
+    reason: Annotated[
+        Literal[
+            "JOB_DELETED", "PROJECT_DELETED", "TEAM_DELETED", "ORGANIZATION_DEACTIVATED"
+        ]
+        | str
+        | None,
+        Field(
+            description="What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+        ),
+    ] = None
+
+
+class AuditLogEventTrainingJobStopped(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    training_job_id: Annotated[
+        str, Field(description="ID of the training job.", title="Training Job Id")
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    event_type: Annotated[Literal["TRAINING_JOB_STOPPED"], Field(title="Event Type")]
+    reason: Annotated[
+        Literal[
+            "JOB_DELETED", "PROJECT_DELETED", "TEAM_DELETED", "ORGANIZATION_DEACTIVATED"
+        ]
+        | str
+        | None,
+        Field(
+            description="What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+        ),
+    ] = None
+
+
+class AuditLogEventTrainingProjectDeleted(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    event_type: Annotated[
+        Literal["TRAINING_PROJECT_DELETED"], Field(title="Event Type")
+    ]
+    reason: Annotated[
+        Literal[
+            "JOB_DELETED", "PROJECT_DELETED", "TEAM_DELETED", "ORGANIZATION_DEACTIVATED"
+        ]
+        | str
+        | None,
+        Field(
+            description="What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+        ),
+    ] = None
+
+
 class Deployment(BaseModel):
     id: Annotated[
         str, Field(description="Unique identifier of the deployment", title="Id")
@@ -17501,6 +17953,10 @@ class CreateTrainingJobRuntime(BaseModel):
         LoadCheckpointConfig | None,
         Field(description="Configuration for loading checkpoints"),
     ] = None
+    oidc: Annotated[
+        CreateTrainingJobOIDCConfig | None,
+        Field(description="Runtime OIDC token configuration."),
+    ] = None
 
 
 class GcpServiceAccountJsonDockerAuth(BaseModel):
@@ -17522,9 +17978,7 @@ class TrainingBDNConfig(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    mounts: Annotated[
-        list[TrainingBDNMount] | None, Field(max_length=32, title="Mounts")
-    ] = None
+    mounts: Annotated[list[TrainingBDNMount] | None, Field(title="Mounts")] = None
 
 
 class CreateTrainingJobResponse(BaseModel):
@@ -17960,6 +18414,7 @@ class APIKeyInfo(BaseModel):
             "WORKSPACE_EXPORT_METRICS",
             "WORKSPACE_INVOKE",
             "WORKSPACE_MANAGE_API_KEYS",
+            "SERVICE_ACCOUNT",
         ]
         | str,
         Field(
@@ -17971,6 +18426,7 @@ class APIKeyInfo(BaseModel):
                 "WORKSPACE_EXPORT_METRICS",
                 "WORKSPACE_INVOKE",
                 "WORKSPACE_MANAGE_ALL",
+                "SERVICE_ACCOUNT",
             ],
             title="APIKeyCategory",
         ),
@@ -18012,6 +18468,34 @@ class APIKeyInfo(BaseModel):
         APIKeyOwner | None,
         Field(
             description="The user who owns the API key. Only present for personal API keys."
+        ),
+    ] = None
+    service_account_id: Annotated[
+        str | None,
+        Field(
+            description="ID of the service account the key acts as. Only present for SERVICE_ACCOUNT keys.",
+            title="Service Account Id",
+        ),
+    ] = None
+    service_account_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the service account the key acts as. Only present for SERVICE_ACCOUNT keys.",
+            title="Service Account Name",
+        ),
+    ] = None
+    created_by: Annotated[
+        str | None,
+        Field(
+            description="ID of the user who created the key. Only present for SERVICE_ACCOUNT keys.",
+            title="Created By",
+        ),
+    ] = None
+    created_by_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the user who created the key. Only present for SERVICE_ACCOUNT keys.",
+            title="Created By Name",
         ),
     ] = None
 
@@ -18381,6 +18865,18 @@ class CreateLLMModelRequest(BaseModel):
     runtime: Annotated[
         LLMRuntime | None, Field(description="Runtime configuration for the deployment")
     ] = None
+    metrics_endpoint: Annotated[
+        LLMMetricsEndpointRequest | None,
+        Field(description="Metrics scraping settings for the deployment"),
+    ] = None
+    secrets: Annotated[
+        dict[str, Any] | list[str] | None,
+        Field(
+            description="Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.",
+            examples=[{"DOCKER_REGISTRY_https://index.docker.io/v1/": None}],
+            title="Secrets",
+        ),
+    ] = None
     name: Annotated[str, Field(description="Name of the model", title="Name")]
 
 
@@ -18488,6 +18984,18 @@ class CreateLLMModelVersionRequest(BaseModel):
     ] = None
     runtime: Annotated[
         LLMRuntime | None, Field(description="Runtime configuration for the deployment")
+    ] = None
+    metrics_endpoint: Annotated[
+        LLMMetricsEndpointRequest | None,
+        Field(description="Metrics scraping settings for the deployment"),
+    ] = None
+    secrets: Annotated[
+        dict[str, Any] | list[str] | None,
+        Field(
+            description="Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.",
+            examples=[{"DOCKER_REGISTRY_https://index.docker.io/v1/": None}],
+            title="Secrets",
+        ),
     ] = None
 
 
@@ -18857,6 +19365,7 @@ class ServiceAccountPresetPermissions(BaseModel):
             "WORKSPACE_EXPORT_METRICS",
             "WORKSPACE_MANAGE_API_KEYS",
             "WORKSPACE_INVOKE_MODEL_APIS",
+            "GRID",
         ]
         | str,
         Field(
@@ -19273,6 +19782,13 @@ class GridRouteMetadata(BaseModel):
         ExploreCost | None,
         Field(description="Provider list prices in USD per 1M tokens, when available."),
     ]
+    auto_compact_token_limit: Annotated[
+        int | None,
+        Field(
+            description="Recommended token count for client-side conversation compaction, not model capacity or a server-enforced limit. Intelligent routes use the lowest configured recommendation among their servable models. Null when unset or at or above a known positive context window.",
+            title="Auto Compact Token Limit",
+        ),
+    ] = None
     api_formats: Annotated[
         list[Literal["messages", "responses", "chat_completions", "gemini"] | str],
         Field(
@@ -19957,6 +20473,13 @@ class DeploymentArchivePayload(BaseModel):
             title="Is Development",
         ),
     ] = False
+    deactivated: Annotated[
+        bool,
+        Field(
+            description="If true, create the deployment deactivated: its model and deployment IDs are returned, but nothing is built or started until it is activated with `POST /v1/models/{model_id}/deployments/{deployment_id}/activate`. Cannot be set with `is_development` or `environment_name`.",
+            title="Deactivated",
+        ),
+    ] = False
     autoscaling_settings: Annotated[
         UpdateAutoscalingSettings | None,
         Field(
@@ -20032,7 +20555,13 @@ class PrepareModelUploadRequest(BaseModel):
 
 class AuditLogEventRoleAssignmentCreated(BaseModel):
     event_type: Annotated[Literal["ROLE_ASSIGNMENT_CREATED"], Field(title="Event Type")]
-    role_assignment_id: Annotated[str, Field(title="Role Assignment Id")]
+    role_assignment_id: Annotated[
+        str,
+        Field(
+            description="ID of the assignment. Direct memberships have a stable audit-only ID prefixed with `membership:`; other assignments use their role assignment record ID.",
+            title="Role Assignment Id",
+        ),
+    ]
     role_id: Annotated[str, Field(title="Role Id")]
     role_name: Annotated[str, Field(title="Role Name")]
     subject_type: Annotated[
@@ -20210,7 +20739,7 @@ class StartupAttempts(BaseModel):
     total_count: Annotated[
         int,
         Field(
-            description="Number of attempts matching the filters, counted within the 1,000 most recent startups in the window.",
+            description="Number of attempts matching the filters, counted within the 5,000 most recent startups in the window.",
             title="Total Count",
         ),
     ]
@@ -20756,7 +21285,7 @@ class SandboxConfiguration(BaseModel):
     region: Annotated[
         str | None,
         Field(
-            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1). When omitted at creation, the default sandbox region is used.",
+            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
             examples=["us-pdx-1"],
         ),
     ] = None
@@ -20876,7 +21405,7 @@ class CreateSandboxRequest(BaseModel):
     region: Annotated[
         str | None,
         Field(
-            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1). When omitted at creation, the default sandbox region is used.",
+            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
             examples=["us-pdx-1"],
         ),
     ] = None
@@ -21245,6 +21774,16 @@ class AuditLogEntry(BaseModel):
             "VOLUME_TAG_SET",
             "VOLUME_TAG_DELETED",
             "VOLUME_UPDATED",
+            "VOLUME_SYNC_CREATED",
+            "VOLUME_SYNC_CANCELED",
+            "TRAINING_PROJECT_CREATED",
+            "TRAINING_PROJECT_DELETED",
+            "TRAINING_JOB_CREATED",
+            "TRAINING_JOB_STOPPED",
+            "TRAINING_JOB_DELETED",
+            "TRAINING_JOB_CHECKPOINT_TTL_UPDATED",
+            "LOOPS_CHECKPOINT_TTL_UPDATED",
+            "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED",
             "TELEMETRY_EXPORT_CREATED",
             "TELEMETRY_EXPORT_UPDATED",
             "TELEMETRY_EXPORT_DELETED",
@@ -21337,6 +21876,16 @@ class AuditLogEntry(BaseModel):
             | AuditLogEventVolumeTagSet
             | AuditLogEventVolumeTagDeleted
             | AuditLogEventVolumeUpdated
+            | AuditLogEventVolumeSyncCreated
+            | AuditLogEventVolumeSyncCanceled
+            | AuditLogEventTrainingProjectCreated
+            | AuditLogEventTrainingProjectDeleted
+            | AuditLogEventTrainingJobCreated
+            | AuditLogEventTrainingJobStopped
+            | AuditLogEventTrainingJobDeleted
+            | AuditLogEventTrainingJobCheckpointTtlUpdated
+            | AuditLogEventLoopsCheckpointTtlUpdated
+            | AuditLogEventOrganizationCheckpointTtlPolicyUpdated
             | AuditLogEventTelemetryExportCreated
             | AuditLogEventTelemetryExportUpdated
             | AuditLogEventTelemetryExportDeleted
@@ -21456,6 +22005,7 @@ class CreateTrainingJob(BaseModel):
                         "PATH": "/usr/bin",
                     },
                     "load_checkpoint_config": None,
+                    "oidc": {"enabled": False},
                     "start_commands": ["python main.py"],
                 }
             ],

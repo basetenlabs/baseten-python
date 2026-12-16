@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
+import baseten.client.sandboxapi
 import baseten.sandbox._retry
 from baseten.sandbox import (
     AsyncSandbox,
@@ -26,6 +27,8 @@ from baseten.sandbox import (
 )
 
 _SANDBOX_URL = "https://sbx.test"
+
+_CALLBACK_SECRET = "s" * 32
 
 _RESET = httpx.RemoteProtocolError("Server disconnected without sending a response.")
 
@@ -149,6 +152,8 @@ class TestSandboxProcess:
             restart_on_failure=True,
             stdin=True,
             wait_for_ports=[3000],
+            callback_url="https://hooks.test/exit",
+            callback_secret=_CALLBACK_SECRET,
         )
         assert _body(api.requests[0]) == {
             "command": "echo hi",
@@ -163,6 +168,8 @@ class TestSandboxProcess:
             "restartOnFailure": True,
             "stdin": True,
             "waitForPorts": [3000],
+            "callbackUrl": "https://hooks.test/exit",
+            "callbackSecret": _CALLBACK_SECRET,
         }
         assert info == SandboxProcessInfo(
             pid="42",
@@ -189,6 +196,32 @@ class TestSandboxProcess:
         info = api.sandbox().process.exec(command="sleep 1")
         assert _body(api.requests[0]) == {"command": "sleep 1"}
         assert info.completed_at is None
+
+    def test_callback_secret_left_out_of_request_repr(self) -> None:
+        request = baseten.client.sandboxapi.ProcessRequest(
+            command="true",
+            callbackUrl="https://hooks.test",
+            callbackSecret=_CALLBACK_SECRET,
+        )
+        assert _CALLBACK_SECRET not in repr(request)
+        assert request.model_dump()["callbackSecret"] == _CALLBACK_SECRET
+
+    def test_exec_stream_sends_callback(self) -> None:
+        api = _Api()
+        api.route(
+            "POST",
+            "/process",
+            _ndjson({"type": "result", "data": json.dumps(_process())}),
+        )
+        with api.sandbox().process.exec_stream(
+            command="echo hi",
+            callback_url="https://hooks.test/exit",
+            callback_secret=_CALLBACK_SECRET,
+        ) as events:
+            list(events)
+        body = _body(api.requests[0])
+        assert body["callbackUrl"] == "https://hooks.test/exit"
+        assert body["callbackSecret"] == _CALLBACK_SECRET
 
     def test_never_retries_exec(self) -> None:
         api = _Api()
@@ -404,6 +437,21 @@ class TestAsyncSandboxProcess:
         assert _body(api.requests[0]) == {"command": "echo hi", "name": "job"}
         assert info.stdout == "hi\n"
         assert (await sandbox.process.get(identifier="job")).pid == "42"
+
+    @pytest.mark.asyncio
+    async def test_execs_with_callback(self) -> None:
+        api = _Api()
+        api.route("POST", "/process", _process())
+        await api.async_sandbox().process.exec(
+            command="echo hi",
+            callback_url="https://hooks.test/exit",
+            callback_secret=_CALLBACK_SECRET,
+        )
+        assert _body(api.requests[0]) == {
+            "command": "echo hi",
+            "callbackUrl": "https://hooks.test/exit",
+            "callbackSecret": _CALLBACK_SECRET,
+        }
 
     @pytest.mark.asyncio
     async def test_exec_streams_output_then_exit(self) -> None:
