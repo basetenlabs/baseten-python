@@ -55,6 +55,13 @@ class BDNVolumeMount(BaseModel):
             title="Path",
         ),
     ]
+    update_policy: Annotated[
+        Literal["pinned", "watch"] | str,
+        Field(
+            description="Whether to keep the initially resolved version pinned or watch for updates to the source tag or head. Watching requires a source without a digest.",
+            title="BDNUpdatePolicy",
+        ),
+    ] = "pinned"
     include: Annotated[
         list[str] | None,
         Field(
@@ -302,7 +309,7 @@ class MetricsEndpoint(BaseModel):
     disable_scraping: Annotated[
         bool,
         Field(
-            description="If true, Baseten doesn't scrape this deployment's metrics endpoint, which turns off metrics export and engine metric graphs for it.",
+            description="If true, Baseten doesn't scrape this deployment's metrics endpoint, which turns off metrics export and engine metric graphs for it. For BIS LLM models, only metrics export is turned off.",
             title="Disable Scraping",
         ),
     ] = False
