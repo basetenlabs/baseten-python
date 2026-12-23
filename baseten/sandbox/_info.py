@@ -206,44 +206,50 @@ class SandboxNetworkProxyRoutingRule:
     destinations: Sequence[str]
     """Destination domains the rule applies to. ``["*"]`` matches all."""
 
-    headers: Mapping[str, str] | None = None
+    headers: Mapping[str, str] = field(default_factory=dict)
     """Headers to inject, by name."""
 
-    body: Mapping[str, str] | None = None
+    body: Mapping[str, str] = field(default_factory=dict)
     """Body fields to inject, by name."""
 
-    secrets: Mapping[str, str] | None = field(default=None, repr=False)
+    secrets: Mapping[str, str] = field(default_factory=dict, repr=False)
     """Secret values, by name, for headers and body to reference.
 
-    Write-only: the API never returns them, so they are ``None`` in a
-    :class:`SandboxInfo`.
+    Write-only: the API never returns them, so they are always empty in a
+    :class:`SandboxInfo`, even when the rule has secrets.
     """
 
 
 @dataclass(kw_only=True)
 class SandboxNetworkProxy:
-    """Routing of a sandbox's HTTP traffic through the platform proxy."""
+    """Routing of a sandbox's HTTP traffic through the platform proxy.
 
-    allowed_domains: Sequence[str] | None = None
-    """Only these domains are reachable.
+    The domain filters apply only to traffic that goes through the proxy, which
+    a process can avoid by ignoring the proxy environment variables. To enforce
+    them on every process, also set the ``proxy`` firewall ruleset.
+    """
+
+    allowed_domains: Sequence[str] = field(default_factory=list)
+    """When not empty, only these domains are reachable through the proxy.
 
     Supports wildcards such as ``*.example.com``.
     """
 
-    forbidden_domains: Sequence[str] | None = None
-    """Every domain but these is reachable.
+    forbidden_domains: Sequence[str] = field(default_factory=list)
+    """Domains not reachable through the proxy.
 
     Supports wildcards. Cannot be combined with *allowed_domains*.
     """
 
-    bypass: Sequence[str] | None = None
+    bypass: Sequence[str] = field(default_factory=list)
     """Domains reached directly rather than through the proxy.
 
     Supports wildcards. Localhost, private ranges, ``.local`` and
-    ``.internal`` always bypass it.
+    ``.internal`` always bypass it. Do not combine with the ``proxy`` firewall
+    ruleset, which blocks direct connections to these domains.
     """
 
-    routing: Sequence[SandboxNetworkProxyRoutingRule] | None = None
+    routing: Sequence[SandboxNetworkProxyRoutingRule] = field(default_factory=list)
     """Headers and body fields injected per destination."""
 
 
@@ -466,7 +472,11 @@ def network_to_api(
             firewall=None
             if firewall is None
             else baseten.client.managementapi.SandboxFirewallConfig(
-                **set_fields(rulesets=_optional_list(firewall.rulesets))
+                **set_fields(
+                    rulesets=None
+                    if firewall.rulesets is None
+                    else list(firewall.rulesets)
+                )
             ),
             proxy=None if proxy is None else _proxy_to_api(proxy),
         )
@@ -512,24 +522,24 @@ def _policy_to_api(
 def _proxy_to_api(
     proxy: SandboxNetworkProxy,
 ) -> baseten.client.managementapi.SandboxProxyConfig:
+    # The API treats an empty collection as an absent one.
     return baseten.client.managementapi.SandboxProxyConfig(
         **set_fields(
-            allowed_domains=_optional_list(proxy.allowed_domains),
-            forbidden_domains=_optional_list(proxy.forbidden_domains),
-            bypass=_optional_list(proxy.bypass),
-            routing=None
-            if proxy.routing is None
-            else [
+            allowed_domains=list(proxy.allowed_domains) or None,
+            forbidden_domains=list(proxy.forbidden_domains) or None,
+            bypass=list(proxy.bypass) or None,
+            routing=[
                 baseten.client.managementapi.SandboxProxyTarget(
                     **set_fields(
                         destinations=list(rule.destinations),
-                        headers=_optional_dict(rule.headers),
-                        body=_optional_dict(rule.body),
-                        secrets=_optional_dict(rule.secrets),
+                        headers=dict(rule.headers) or None,
+                        body=dict(rule.body) or None,
+                        secrets=dict(rule.secrets) or None,
                     )
                 )
                 for rule in proxy.routing
-            ],
+            ]
+            or None,
         )
     )
 
@@ -542,34 +552,26 @@ def _network_from_api(
     return SandboxNetwork(
         firewall=None
         if firewall is None
-        else SandboxNetworkFirewall(rulesets=_optional_list(firewall.rulesets)),
+        else SandboxNetworkFirewall(
+            rulesets=None if firewall.rulesets is None else list(firewall.rulesets)
+        ),
         proxy=None
         if proxy is None
         else SandboxNetworkProxy(
-            allowed_domains=_optional_list(proxy.allowed_domains),
-            forbidden_domains=_optional_list(proxy.forbidden_domains),
-            bypass=_optional_list(proxy.bypass),
-            routing=None
-            if proxy.routing is None
-            else [
+            allowed_domains=list(proxy.allowed_domains or []),
+            forbidden_domains=list(proxy.forbidden_domains or []),
+            bypass=list(proxy.bypass or []),
+            routing=[
                 SandboxNetworkProxyRoutingRule(
                     destinations=list(rule.destinations or []),
-                    headers=_optional_dict(rule.headers),
-                    body=_optional_dict(rule.body),
-                    secrets=_optional_dict(rule.secrets),
+                    headers=dict(rule.headers or {}),
+                    body=dict(rule.body or {}),
+                    secrets=dict(rule.secrets or {}),
                 )
-                for rule in proxy.routing
+                for rule in proxy.routing or []
             ],
         ),
     )
-
-
-def _optional_list(values: Sequence[str] | None) -> list[str] | None:
-    return None if values is None else list(values)
-
-
-def _optional_dict(values: Mapping[str, str] | None) -> dict[str, str] | None:
-    return None if values is None else dict(values)
 
 
 def _lifecycle_from_api(

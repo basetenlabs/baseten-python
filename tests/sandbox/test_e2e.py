@@ -1614,7 +1614,6 @@ def test_network_proxy_injects_secret_header(
             network = sync_client.get_info(name=sender_name).network
             assert network is not None
             assert network.proxy is not None
-            assert network.proxy.routing is not None
             (rule,) = network.proxy.routing
             assert not rule.secrets, "secrets are never returned"
             assert rule.headers == headers

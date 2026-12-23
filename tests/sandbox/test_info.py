@@ -204,6 +204,34 @@ def test_inputs_send_only_set_fields() -> None:
     ) == {"firewall": {}, "proxy": {"routing": [{"destinations": ["*"]}]}}
 
 
+def test_network_reads_unset_proxy_settings_as_empty() -> None:
+    record = {
+        "name": "sbx",
+        "url": "https://sbx.example.dev/",
+        "status": "DEPLOYED",
+        "created_at": "2026-10-06T12:00:00Z",
+        "network": {"proxy": {"routing": [{}]}},
+    }
+    info = sandbox_info_from_api(
+        baseten.client.managementapi.Sandbox.model_validate(record)
+    )
+    assert info.network is not None
+    proxy = info.network.proxy
+    assert proxy is not None
+    assert (proxy.allowed_domains, proxy.forbidden_domains, proxy.bypass) == (
+        [],
+        [],
+        [],
+    )
+    (rule,) = proxy.routing
+    assert (rule.destinations, rule.headers, rule.body, rule.secrets) == (
+        [],
+        {},
+        {},
+        {},
+    )
+
+
 def test_proxy_route_repr_hides_secrets() -> None:
     route = SandboxNetworkProxyRoutingRule(
         destinations=["*"], secrets={"key": "secret-value"}
