@@ -12,12 +12,17 @@ from baseten.sandbox import (
     SandboxExpirationPolicyUnknown,
     SandboxFileSystemOptions,
     SandboxLifecycle,
+    SandboxNetwork,
+    SandboxNetworkFirewall,
+    SandboxNetworkProxy,
+    SandboxNetworkProxyRoutingRule,
     SandboxPort,
 )
 from baseten.sandbox._info import (
     envs_to_api,
     filesystem_to_api,
     lifecycle_to_api,
+    network_to_api,
     ports_to_api,
     sandbox_info_from_api,
 )
@@ -48,6 +53,19 @@ _FULL_RECORD: dict[str, Any] = {
     },
     "ports": [{"target": 8080, "name": "http", "protocol": "HTTP"}],
     "filesystem": {"max_memory_usage": 2048},
+    "network": {
+        "firewall": {"rulesets": ["proxy"]},
+        "proxy": {
+            "forbidden_domains": ["*.example.org"],
+            "routing": [
+                {
+                    "destinations": ["*"],
+                    "headers": {"X-Team": "infra"},
+                    "body": {"user": "{{SECRET:user}}"},
+                }
+            ],
+        },
+    },
     "created_at": "2026-10-06T12:00:00Z",
     "updated_at": "2026-10-06T13:00:00Z",
     "created_by": "creator",
@@ -95,6 +113,19 @@ def test_maps_sandbox_record() -> None:
     )
     assert info.ports == [SandboxPort(target=8080, name="http", protocol="HTTP")]
     assert info.filesystem == SandboxFileSystemOptions(max_memory_usage=2048)
+    assert info.network == SandboxNetwork(
+        firewall=SandboxNetworkFirewall(rulesets=["proxy"]),
+        proxy=SandboxNetworkProxy(
+            forbidden_domains=["*.example.org"],
+            routing=[
+                SandboxNetworkProxyRoutingRule(
+                    destinations=["*"],
+                    headers={"X-Team": "infra"},
+                    body={"user": "{{SECRET:user}}"},
+                )
+            ],
+        ),
+    )
     assert info.created_at == datetime(2026, 10, 6, 12, tzinfo=UTC)
     assert info.updated_at == datetime(2026, 10, 6, 13, tzinfo=UTC)
     assert (info.created_by, info.updated_by) == ("creator", "updater")
@@ -119,6 +150,7 @@ def test_maps_sandbox_record_without_optional_fields() -> None:
     assert info.lifecycle is None
     assert info.ports == []
     assert info.filesystem is None
+    assert info.network is None
     assert info.expires_in is None
 
 
@@ -159,6 +191,55 @@ def test_inputs_send_only_set_fields() -> None:
         {"target": 80}
     ]
     assert _dump(filesystem_to_api(SandboxFileSystemOptions())) == {}
+    assert _dump(network_to_api(SandboxNetwork())) == {}
+    assert _dump(
+        network_to_api(
+            SandboxNetwork(
+                firewall=SandboxNetworkFirewall(),
+                proxy=SandboxNetworkProxy(
+                    routing=[SandboxNetworkProxyRoutingRule(destinations=["*"])]
+                ),
+            )
+        )
+    ) == {"firewall": {}, "proxy": {"routing": [{"destinations": ["*"]}]}}
+
+
+def test_network_reads_unset_proxy_settings_as_empty() -> None:
+    record = {
+        "name": "sbx",
+        "url": "https://sbx.example.dev/",
+        "status": "DEPLOYED",
+        "created_at": "2026-10-06T12:00:00Z",
+        "network": {"proxy": {"routing": [{}]}},
+    }
+    info = sandbox_info_from_api(
+        baseten.client.managementapi.Sandbox.model_validate(record)
+    )
+    assert info.network is not None
+    proxy = info.network.proxy
+    assert proxy is not None
+    assert (proxy.allowed_domains, proxy.forbidden_domains, proxy.bypass) == (
+        [],
+        [],
+        [],
+    )
+    (rule,) = proxy.routing
+    assert (rule.destinations, rule.headers, rule.body, rule.secrets) == (
+        [],
+        {},
+        {},
+        {},
+    )
+
+
+def test_proxy_route_repr_hides_secrets() -> None:
+    route = SandboxNetworkProxyRoutingRule(
+        destinations=["*"], secrets={"key": "secret-value"}
+    )
+    assert "secret-value" not in repr(route)
+    assert "secret-value" not in repr(
+        SandboxNetwork(proxy=SandboxNetworkProxy(routing=[route]))
+    )
 
 
 def _dump(model: Any) -> Any:

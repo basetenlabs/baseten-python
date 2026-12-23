@@ -688,6 +688,25 @@ class GetFilesystemTreeParams(BaseModel):
     ] = None
 
 
+class GetProcessLogsRawParams(BaseModel):
+    stream: Annotated[
+        Literal["stdout", "stderr"] | str | None,
+        Field(description="Output stream: stdout (default) or stderr"),
+    ] = None
+    offset: Annotated[
+        int | None,
+        Field(
+            description="Absolute offset of the first byte to return. Defaults to the first retained byte."
+        ),
+    ] = None
+    limit: Annotated[
+        int | None,
+        Field(
+            description="Most bytes to return. Absent or 0: everything up to the current end of the output."
+        ),
+    ] = None
+
+
 class GetProcessWaitParams(BaseModel):
     timeout: Annotated[
         int | None,

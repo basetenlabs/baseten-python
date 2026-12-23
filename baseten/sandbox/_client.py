@@ -52,12 +52,14 @@ from baseten.sandbox._info import (
     SandboxFileSystemOptions,
     SandboxInfo,
     SandboxLifecycle,
+    SandboxNetwork,
     SandboxPort,
     SandboxStatus,
     SandboxVolumeMount,
     envs_to_api,
     filesystem_to_api,
     lifecycle_to_api,
+    network_to_api,
     ports_to_api,
     sandbox_info_from_api,
     set_fields,
@@ -331,6 +333,7 @@ class SandboxClient:
         ports: Sequence[SandboxPort] | None = None,
         filesystem: SandboxFileSystemOptions | None = None,
         volumes: Sequence[SandboxVolumeMount] | None = None,
+        network: SandboxNetwork | None = None,
     ) -> SandboxCreateResult:
         """Create a sandbox.
 
@@ -359,6 +362,10 @@ class SandboxClient:
             volumes: Persistent volumes to mount, each in the sandbox's
                 region and not mounted elsewhere. At most one is currently
                 supported. They cannot be changed after creation.
+            network: Firewall and egress proxy configuration, which cannot be
+                changed after creation. Requires the sandbox network feature
+                for the team; without it, creation raises
+                :class:`SandboxAPIError` with status 403.
         """
         with self._control_api() as api:
             sandbox = api.create_sandbox(
@@ -384,6 +391,7 @@ class SandboxClient:
                         if filesystem is None
                         else filesystem_to_api(filesystem),
                         volumes=None if volumes is None else volumes_to_api(volumes),
+                        network=None if network is None else network_to_api(network),
                     )
                 ),
             )
@@ -749,6 +757,7 @@ class AsyncSandboxClient:
         ports: Sequence[SandboxPort] | None = None,
         filesystem: SandboxFileSystemOptions | None = None,
         volumes: Sequence[SandboxVolumeMount] | None = None,
+        network: SandboxNetwork | None = None,
     ) -> AsyncSandboxCreateResult:
         """Create a sandbox. As :meth:`SandboxClient.create`."""
         with self._control_api() as api:
@@ -775,6 +784,7 @@ class AsyncSandboxClient:
                         if filesystem is None
                         else filesystem_to_api(filesystem),
                         volumes=None if volumes is None else volumes_to_api(volumes),
+                        network=None if network is None else network_to_api(network),
                     )
                 ),
             )

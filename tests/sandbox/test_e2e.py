@@ -60,6 +60,10 @@ from baseten.sandbox import (
     SandboxFileSystemWatchEvent,
     SandboxInfo,
     SandboxLifecycle,
+    SandboxNetwork,
+    SandboxNetworkFirewall,
+    SandboxNetworkProxy,
+    SandboxNetworkProxyRoutingRule,
     SandboxProcessExecEvent,
     SandboxProcessExecEventExit,
     SandboxProcessExecEventOutput,
@@ -1528,6 +1532,112 @@ def test_process_exit_webhook_between_sandboxes(shared: _Shared) -> None:
             except httpx.HTTPError as err:
                 print(f"cleanup of sandbox {sender_name} failed: {err!r}")
             client.close()
+
+
+# Writes the X-E2E-Injected header of the last GET under the directory it is
+# formatted with, renamed into place so a reader never sees a partial write.
+# Formatted with the port and directory.
+_HEADER_RECORDER = """import http.server, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        with open("{directory}/header.tmp", "w") as f:
+            f.write(self.headers.get("X-E2E-Injected", ""))
+        os.rename("{directory}/header.tmp", "{directory}/header")
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+http.server.ThreadingHTTPServer(("0.0.0.0", {port}), Handler).serve_forever()
+"""
+
+# GETs the URL it is given through the sandbox's proxy, retrying while a new
+# preview starts serving, and prints the final status.
+_PROXY_FETCH = """import sys, time, urllib.error, urllib.request
+for attempt in range(20):
+    try:
+        print(urllib.request.urlopen(sys.argv[1], timeout=10).status)
+        break
+    except (urllib.error.URLError, OSError) as error:
+        print(error, file=sys.stderr)
+        time.sleep(1)
+"""
+
+
+# A sandbox whose firewall sends all egress through the proxy calls a server in
+# another sandbox, through a public preview, and the proxy injects a secret
+# header the calling sandbox never holds. Runs on the sync client only, since
+# it creates a sandbox of its own.
+def test_network_proxy_injects_secret_header(
+    sync_client: SandboxClient, shared: _Shared
+) -> None:
+    receiver = sync_client.get(info=shared.info)
+    directory = f"/tmp/e2e-proxy/{_unique()}"
+    server, preview, sender_name = _unique(), _unique(), _unique()
+    secret = secrets.token_hex(16)
+    port = 8126
+    print(f"proxied sender sandbox {sender_name}")
+    script = _HEADER_RECORDER.replace("{port}", str(port)).replace(
+        "{directory}", directory
+    )
+    with _delete_on_timeout(
+        lambda timeout_client: timeout_client.delete(name=sender_name)
+    ):
+        try:
+            receiver.fs.mkdir(path=directory)
+            receiver.fs.write(path=f"{directory}/server.py", content=script)
+            receiver.process.exec(
+                command="python3 server.py",
+                working_dir=directory,
+                name=server,
+                wait_for_ports=[port],
+            )
+            url = receiver.previews.create(port=port, name=preview, public=True).url
+            host = httpx.URL(url).host
+            headers = {"X-E2E-Injected": "{{SECRET:e2e}}"}
+            sender = sync_client.create(
+                name=sender_name,
+                region=_REGION,
+                labels=_LABELS,
+                network=SandboxNetwork(
+                    firewall=SandboxNetworkFirewall(rulesets=["proxy"]),
+                    proxy=SandboxNetworkProxy(
+                        allowed_domains=[host],
+                        routing=[
+                            SandboxNetworkProxyRoutingRule(
+                                destinations=[host],
+                                headers=headers,
+                                secrets={"e2e": secret},
+                            )
+                        ],
+                    ),
+                ),
+            )
+            network = sync_client.get_info(name=sender_name).network
+            assert network is not None
+            assert network.proxy is not None
+            (rule,) = network.proxy.routing
+            assert not rule.secrets, "secrets are never returned"
+            assert rule.headers == headers
+
+            fetched = sender.process.exec(
+                command=f"python3 -c '{_PROXY_FETCH}' {url}",
+                wait_for_completion=True,
+            )
+            assert fetched.stdout.strip() == "200", fetched.stderr
+            assert receiver.fs.read(path=f"{directory}/header") == secret
+        finally:
+            # Cleanup errors are printed rather than raised, so they never hide
+            # the test's own failure.
+            with contextlib.suppress(Exception):
+                receiver.previews.delete(name=preview)
+            with contextlib.suppress(Exception):
+                receiver.process.kill(identifier=server)
+            try:
+                sync_client.delete(name=sender_name)
+            except SandboxAPIError as err:
+                if err.status != 404:
+                    print(f"cleanup of sandbox {sender_name} failed: {err!r}")
+            except httpx.HTTPError as err:
+                print(f"cleanup of sandbox {sender_name} failed: {err!r}")
 
 
 def _rejected(status: int, body: str) -> bool:

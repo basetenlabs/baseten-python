@@ -321,18 +321,22 @@ def _allow_population_by_field_name(src: str) -> str:
                 f"{indent}model_config = ConfigDict(populate_by_name=True)\n\n",
             )
     result = "".join(lines)
-    if "ConfigDict(" in result and not re.search(
-        r"^from pydantic import .*\bConfigDict\b", result, re.MULTILINE
-    ):
-        # An injected model_config is the file's first ConfigDict use.
-        result, substitutions = re.subn(
-            r"^from pydantic import ",
-            "from pydantic import ConfigDict, ",
-            result,
-            count=1,
+    if "ConfigDict(" in result:
+        # Parenthesized when the names do not fit on one line.
+        pydantic_import = re.search(
+            r"^from pydantic import (?:\([^)]*\)|.*)", result, re.MULTILINE
         )
-        if substitutions == 0:
-            raise ValueError("injected model_config needs a pydantic import line")
+        if pydantic_import is None:
+            raise ValueError("injected model_config needs a pydantic import")
+        if not re.search(r"\bConfigDict\b", pydantic_import[0]):
+            # An injected model_config is the file's first ConfigDict use.
+            result = re.sub(
+                r"^from pydantic import \(?",
+                r"\g<0>ConfigDict, ",
+                result,
+                count=1,
+                flags=re.MULTILINE,
+            )
     return result
 
 

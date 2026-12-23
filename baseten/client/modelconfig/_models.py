@@ -116,12 +116,12 @@ class DockerServer(BaseModel):
         ),
     ]
     predict_endpoint: Annotated[
-        str,
+        str | None,
         Field(
-            description="The endpoint for inference requests. This is mapped to Baseten's /predict route.",
+            description="The endpoint for inference requests, mapped to Baseten's /predict route. Required when no_build is not true.",
             title="Predict Endpoint",
         ),
-    ]
+    ] = None
     readiness_endpoint: Annotated[
         str,
         Field(
@@ -1178,6 +1178,13 @@ class ModelConfig(BaseModel):
         Field(
             description="Declare names of secrets your model needs at runtime, such as API keys or access tokens. Store actual values in your organization settings.",
             title="Secrets",
+        ),
+    ] = None
+    runtime_secrets: Annotated[
+        list[str] | None,
+        Field(
+            description="Names of the secrets your running model can read. Mutually exclusive with 'secrets'. Requires server-side support for your organization.",
+            title="Runtime Secrets",
         ),
     ] = None
     resources: Resources | None = None

@@ -207,7 +207,6 @@ from ._models import (
     GetTeamsModelsParams,
     GetTeamsParams,
     GetTeamsUsersParams,
-    GetTelemetryExportConfigParams,
     GetTrainingGpuCapacityResponse,
     GetTrainingJobCheckpointFilesResponse,
     GetTrainingJobCheckpointsResponse,
@@ -303,7 +302,6 @@ from ._models import (
     PatchLoopsUserConfigResponse,
     PatchTeamTrainingGpuCapacityRequest,
     PatchTeamTrainingGpuCapacityResponse,
-    PatchTelemetryExportConfigRequest,
     PatchVolumeRequest,
     PatchVolumeResponse,
     PredefinedIdentityProviders,
@@ -359,6 +357,8 @@ from ._models import (
     TeamUsers,
     TeamUserTombstone,
     TelemetryExportConfig,
+    TelemetryExportConfigs,
+    TelemetryExportConfigTombstone,
     TerminateReplicaResponse,
     Token,
     TokenExchangeRequest,
@@ -405,6 +405,7 @@ from ._models import (
     UpdateServiceAccountRequest,
     UpdateTeamRequest,
     UpdateTeamUserRequest,
+    UpdateTelemetryExportConfigRequest,
     UpdateTrainingJobRequest,
     UpdateTrainingJobResponse,
     UpsertSecretRequest,
@@ -1114,6 +1115,23 @@ class ApiClient:
                 method="DELETE",
                 path_fmt="/v1/teams/{}/users/{}",
                 path_args=[team_id, user_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def delete_telemetry_export_configs(
+        self, *, id: str
+    ) -> TelemetryExportConfigTombstone:
+        """Deletes a telemetry export configuration"""
+        return self._do_json(
+            TelemetryExportConfigTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/telemetry_export_configs/{}",
+                path_args=[id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -3262,18 +3280,31 @@ class ApiClient:
             ),
         )
 
-    def get_telemetry_export_config(
-        self, *, params: GetTelemetryExportConfigParams | None = None
-    ) -> TelemetryExportConfig:
-        """Gets the telemetry export configuration"""
+    def get_telemetry_export_configs(self) -> TelemetryExportConfigs:
+        """Lists telemetry export configurations"""
+        return self._do_json(
+            TelemetryExportConfigs,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/telemetry_export_configs",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_telemetry_export_configs_id(self, *, id: str) -> TelemetryExportConfig:
+        """Gets a telemetry export configuration by ID"""
         return self._do_json(
             TelemetryExportConfig,
             _ApiRequest(
                 method="GET",
-                path_fmt="/v1/telemetry_export_config",
-                path_args=[],
+                path_fmt="/v1/telemetry_export_configs/{}",
+                path_args=[id],
                 body=None,
-                query=params,
+                query=None,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -4336,15 +4367,15 @@ class ApiClient:
             ),
         )
 
-    def patch_telemetry_export_config(
-        self, *, id: str, request: PatchTelemetryExportConfigRequest
+    def patch_telemetry_export_configs(
+        self, *, id: str, request: UpdateTelemetryExportConfigRequest
     ) -> TelemetryExportConfig:
         """Partially updates a telemetry export configuration"""
         return self._do_json(
             TelemetryExportConfig,
             _ApiRequest(
                 method="PATCH",
-                path_fmt="/v1/telemetry_export_config/{}",
+                path_fmt="/v1/telemetry_export_configs/{}",
                 path_args=[id],
                 body=request,
                 query=None,
@@ -5694,7 +5725,7 @@ class ApiClient:
             ),
         )
 
-    def post_telemetry_export_config(
+    def post_telemetry_export_configs(
         self, *, request: CreateTelemetryExportConfigRequest
     ) -> TelemetryExportConfig:
         """Creates a telemetry export configuration"""
@@ -5702,7 +5733,7 @@ class ApiClient:
             TelemetryExportConfig,
             _ApiRequest(
                 method="POST",
-                path_fmt="/v1/telemetry_export_config",
+                path_fmt="/v1/telemetry_export_configs",
                 path_args=[],
                 body=request,
                 query=None,
@@ -6865,6 +6896,23 @@ class AsyncApiClient:
                 method="DELETE",
                 path_fmt="/v1/teams/{}/users/{}",
                 path_args=[team_id, user_id],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def delete_telemetry_export_configs(
+        self, *, id: str
+    ) -> TelemetryExportConfigTombstone:
+        """Deletes a telemetry export configuration"""
+        return await self._do_json(
+            TelemetryExportConfigTombstone,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/telemetry_export_configs/{}",
+                path_args=[id],
                 body=None,
                 query=None,
                 success_codes=[200],
@@ -9019,18 +9067,33 @@ class AsyncApiClient:
             ),
         )
 
-    async def get_telemetry_export_config(
-        self, *, params: GetTelemetryExportConfigParams | None = None
+    async def get_telemetry_export_configs(self) -> TelemetryExportConfigs:
+        """Lists telemetry export configurations"""
+        return await self._do_json(
+            TelemetryExportConfigs,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/telemetry_export_configs",
+                path_args=[],
+                body=None,
+                query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_telemetry_export_configs_id(
+        self, *, id: str
     ) -> TelemetryExportConfig:
-        """Gets the telemetry export configuration"""
+        """Gets a telemetry export configuration by ID"""
         return await self._do_json(
             TelemetryExportConfig,
             _ApiRequest(
                 method="GET",
-                path_fmt="/v1/telemetry_export_config",
-                path_args=[],
+                path_fmt="/v1/telemetry_export_configs/{}",
+                path_args=[id],
                 body=None,
-                query=params,
+                query=None,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -10097,15 +10160,15 @@ class AsyncApiClient:
             ),
         )
 
-    async def patch_telemetry_export_config(
-        self, *, id: str, request: PatchTelemetryExportConfigRequest
+    async def patch_telemetry_export_configs(
+        self, *, id: str, request: UpdateTelemetryExportConfigRequest
     ) -> TelemetryExportConfig:
         """Partially updates a telemetry export configuration"""
         return await self._do_json(
             TelemetryExportConfig,
             _ApiRequest(
                 method="PATCH",
-                path_fmt="/v1/telemetry_export_config/{}",
+                path_fmt="/v1/telemetry_export_configs/{}",
                 path_args=[id],
                 body=request,
                 query=None,
@@ -11467,7 +11530,7 @@ class AsyncApiClient:
             ),
         )
 
-    async def post_telemetry_export_config(
+    async def post_telemetry_export_configs(
         self, *, request: CreateTelemetryExportConfigRequest
     ) -> TelemetryExportConfig:
         """Creates a telemetry export configuration"""
@@ -11475,7 +11538,7 @@ class AsyncApiClient:
             TelemetryExportConfig,
             _ApiRequest(
                 method="POST",
-                path_fmt="/v1/telemetry_export_config",
+                path_fmt="/v1/telemetry_export_configs",
                 path_args=[],
                 body=request,
                 query=None,

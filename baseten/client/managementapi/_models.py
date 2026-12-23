@@ -206,16 +206,6 @@ class FileSummary(BaseModel):
     ]
 
 
-class GetTelemetryExportConfigParams(BaseModel):
-    export_type: Annotated[
-        Literal["logs", "metrics", "genai_traces"] | str,
-        Field(
-            description="Kind of telemetry export configuration to get",
-            title="Export Type",
-        ),
-    ] = "logs"
-
-
 class GetTeamsParams(BaseModel):
     name: Annotated[
         str | None,
@@ -1732,59 +1722,41 @@ class DeleteImageTagParams(BaseModel):
     ] = None
 
 
-class TelemetryExportConfig(BaseModel):
-    id: Annotated[
-        str,
-        Field(description="Unique identifier of the export configuration", title="Id"),
-    ]
-    export_type: Annotated[
-        Literal["logs", "metrics", "genai_traces"] | str,
+class SamplePercentage(RootModel[int]):
+    root: Annotated[
+        int,
         Field(
-            description="Kind of telemetry the configuration exports",
-            title="Export Type",
+            description="Percentage of requests traced for TRACES exports, from 1 to 100. Null for other export types.",
+            ge=1,
+            le=100,
+            title="Sample Percentage",
         ),
     ]
-    endpoint: Annotated[str, Field(description="OTLP endpoint", title="Endpoint")]
-    protocol: Annotated[
-        str, Field(description="OTLP protocol (otlp_http supported)", title="Protocol")
-    ]
-    metrics_temporality: Annotated[
-        Literal["cumulative", "delta"] | str | None,
+
+
+class SamplePercentage1(RootModel[int]):
+    root: Annotated[
+        int | None,
         Field(
-            description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types.",
-            title="Metrics Temporality",
-        ),
-    ] = None
-    auth_header_name: Annotated[
-        str, Field(description="Authentication header name", title="Auth Header Name")
-    ]
-    additional_headers: Annotated[
-        dict[str, str] | None,
-        Field(
-            description="Up to 3 additional HTTP headers sent with each export request",
-            title="Additional Headers",
+            description="Percentage of requests traced, from 1 to 100. Applies only to TRACES exports. Defaults to 100.",
+            ge=1,
+            le=100,
+            title="Sample Percentage",
         ),
     ] = None
-    enabled: Annotated[
-        bool, Field(description="Whether exporting is enabled", title="Enabled")
-    ]
-    created_at: Annotated[
-        AwareDatetime,
-        Field(
-            description="Time the configuration was created in ISO 8601 format",
-            title="Created At",
-        ),
-    ]
 
 
 class CreateTelemetryExportConfigRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
     export_type: Annotated[
-        Literal["logs", "metrics", "genai_traces"] | str,
+        Literal["LOGS", "METRICS", "GENAI_TRACES", "TRACES"] | str,
         Field(
             description="Kind of telemetry to export. An organization has at most one configuration per kind.",
-            title="Export Type",
+            title="TelemetryExportTypeV1",
         ),
-    ] = "logs"
+    ]
     endpoint: Annotated[
         str,
         Field(
@@ -1794,16 +1766,15 @@ class CreateTelemetryExportConfigRequest(BaseModel):
         ),
     ]
     protocol: Annotated[
-        Literal["otlp_http"] | str,
-        Field(description="OTLP protocol (otlp_http supported)", title="Protocol"),
-    ] = "otlp_http"
+        Literal["OTLP_HTTP"] | str,
+        Field(description="OTLP protocol", title="TelemetryExportProtocolV1"),
+    ] = "OTLP_HTTP"
     metrics_temporality: Annotated[
-        Literal["cumulative", "delta"] | str,
+        Literal["CUMULATIVE", "DELTA"] | str | None,
         Field(
-            description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)",
-            title="Metrics Temporality",
+            description="Applies only to METRICS exports. Defaults to CUMULATIVE if omitted or null. Datadog requires DELTA."
         ),
-    ] = "cumulative"
+    ] = None
     auth_header_name: Annotated[
         str,
         Field(
@@ -1815,6 +1786,7 @@ class CreateTelemetryExportConfigRequest(BaseModel):
     auth_header_value: Annotated[
         str,
         Field(
+            repr=False,
             description="Authentication header value",
             examples=["my-api-key-123"],
             title="Auth Header Value",
@@ -1823,12 +1795,16 @@ class CreateTelemetryExportConfigRequest(BaseModel):
     additional_headers: Annotated[
         dict[str, str] | None,
         Field(
-            description="Up to 3 additional HTTP headers sent with each export request",
+            description="Up to 3 additional HTTP headers sent with each export request. Do not include secrets. Baseten stores these values in plaintext and returns them to callers who can edit the export configuration.",
+            examples=[{}],
             title="Additional Headers",
         ),
     ] = None
     enabled: Annotated[
-        bool, Field(description="Whether exporting is enabled", title="Enabled")
+        bool,
+        Field(
+            description="Whether exporting is enabled", examples=[True], title="Enabled"
+        ),
     ]
     enroll_existing_deployments: Annotated[
         bool,
@@ -1837,9 +1813,42 @@ class CreateTelemetryExportConfigRequest(BaseModel):
             title="Enroll Existing Deployments",
         ),
     ] = False
+    sample_percentage: Annotated[
+        SamplePercentage1 | None,
+        Field(
+            description="Percentage of requests traced, from 1 to 100. Applies only to TRACES exports. Defaults to 100.",
+            title="Sample Percentage",
+        ),
+    ] = None
 
 
-class PatchTelemetryExportConfigRequest(BaseModel):
+class TelemetryExportConfigTombstone(BaseModel):
+    id: Annotated[
+        str,
+        Field(
+            description="Unique identifier of the deleted export configuration",
+            title="Id",
+        ),
+    ]
+
+
+class SamplePercentage2(RootModel[int]):
+    root: Annotated[
+        int | None,
+        Field(
+            description="Percentage of requests traced, from 1 to 100. Applies only to TRACES exports.",
+            examples=[25],
+            ge=1,
+            le=100,
+            title="Sample Percentage",
+        ),
+    ] = None
+
+
+class UpdateTelemetryExportConfigRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
     endpoint: Annotated[
         str | None,
         Field(
@@ -1849,14 +1858,14 @@ class PatchTelemetryExportConfigRequest(BaseModel):
         ),
     ] = None
     protocol: Annotated[
-        Literal["otlp_http"] | str | None,
-        Field(description="OTLP protocol (otlp_http supported)", title="Protocol"),
+        Literal["OTLP_HTTP"] | str | None,
+        Field(description="OTLP protocol", examples=["OTLP_HTTP"]),
     ] = None
     metrics_temporality: Annotated[
-        Literal["cumulative", "delta"] | str | None,
+        Literal["CUMULATIVE", "DELTA"] | str | None,
         Field(
             description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)",
-            title="Metrics Temporality",
+            examples=["CUMULATIVE"],
         ),
     ] = None
     auth_header_name: Annotated[
@@ -1870,6 +1879,7 @@ class PatchTelemetryExportConfigRequest(BaseModel):
     auth_header_value: Annotated[
         str | None,
         Field(
+            repr=False,
             description="Authentication header value",
             examples=["my-api-key-123"],
             title="Auth Header Value",
@@ -1878,12 +1888,24 @@ class PatchTelemetryExportConfigRequest(BaseModel):
     additional_headers: Annotated[
         dict[str, str] | None,
         Field(
-            description="Up to 3 additional HTTP headers sent with each export request",
+            description="Up to 3 additional HTTP headers sent with each export request. Do not include secrets. Baseten stores these values in plaintext and returns them to callers who can edit the export configuration. This replaces all additional headers. Send an empty object to clear them.",
+            examples=[{"X-Tenant": "example"}],
             title="Additional Headers",
         ),
     ] = None
     enabled: Annotated[
-        bool | None, Field(description="Whether exporting is enabled", title="Enabled")
+        bool | None,
+        Field(
+            description="Whether exporting is enabled", examples=[True], title="Enabled"
+        ),
+    ] = None
+    sample_percentage: Annotated[
+        SamplePercentage2 | None,
+        Field(
+            description="Percentage of requests traced, from 1 to 100. Applies only to TRACES exports.",
+            examples=[25],
+            title="Sample Percentage",
+        ),
     ] = None
 
 
@@ -4323,6 +4345,11 @@ class AuditLogEventCustomRoleUpdated(BaseModel):
     ]
 
 
+class AuditLogEventDefaultRole(BaseModel):
+    role_id: Annotated[str, Field(description="ID of the role.", title="Role Id")]
+    role_name: Annotated[str, Field(description="Name of the role.", title="Role Name")]
+
+
 class AuditLogEventDirectoryGroupRoleUpdated(BaseModel):
     event_type: Annotated[
         Literal["DIRECTORY_GROUP_ROLE_UPDATED"], Field(title="Event Type")
@@ -4555,6 +4582,139 @@ class AuditLogEventIdentityProviderUpdated(BaseModel):
     ]
 
 
+class AuditLogEventInvitedUserRemovedFromTeam(BaseModel):
+    event_type: Annotated[
+        Literal["INVITED_USER_REMOVED_FROM_TEAM"], Field(title="Event Type")
+    ]
+    invited_user_email: Annotated[str, Field(title="Invited User Email")]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[str, Field(title="Team Name")]
+    role_name: Annotated[
+        str | None,
+        Field(
+            description="Membership role name the invitation held in the team, or null if none was set. For a custom team role this is an internal placeholder, and team_roles carries the granted roles.",
+            title="Role Name",
+        ),
+    ]
+    team_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles the invitation held in the team at removal.",
+            title="Team Roles",
+        ),
+    ]
+
+
+class AuditLogEventInvitedUserRemoved(BaseModel):
+    event_type: Annotated[Literal["INVITED_USER_REMOVED"], Field(title="Event Type")]
+    invited_user_email: Annotated[str, Field(title="Invited User Email")]
+    role_name: Annotated[
+        str,
+        Field(
+            description="Membership role name in the organization. For a custom-role invitation this is an internal placeholder, and org_roles carries the granted roles.",
+            title="Role Name",
+        ),
+    ]
+    org_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles the invitation granted in the organization at revocation.",
+            title="Org Roles",
+        ),
+    ]
+
+
+class AuditLogEventInvitedUserRoleUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["INVITED_USER_ROLE_UPDATED"], Field(title="Event Type")
+    ]
+    invited_user_email: Annotated[str, Field(title="Invited User Email")]
+    previous_role_name: Annotated[
+        str,
+        Field(
+            description="Previous membership role name. For a custom role this is an internal placeholder, and previous_org_roles carries the granted roles.",
+            title="Previous Role Name",
+        ),
+    ]
+    new_role_name: Annotated[
+        str,
+        Field(
+            description="New membership role name. For a custom role this is an internal placeholder, and new_org_roles carries the granted roles.",
+            title="New Role Name",
+        ),
+    ]
+    previous_org_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles the invitation granted in the organization before the change.",
+            title="Previous Org Roles",
+        ),
+    ]
+    new_org_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles the invitation grants in the organization after the change.",
+            title="New Org Roles",
+        ),
+    ]
+
+
+class AuditLogEventInvitedUserTeamAssignment(BaseModel):
+    team_id: Annotated[str, Field(description="ID of the team.", title="Team Id")]
+    team_name: Annotated[str, Field(description="Name of the team.", title="Team Name")]
+    team_role_name: Annotated[
+        str | None,
+        Field(
+            description="Membership role name in the team, or null if none was set. For a custom team role this is an internal placeholder, and team_roles carries the granted roles.",
+            title="Team Role Name",
+        ),
+    ]
+    team_roles: Annotated[
+        list[AuditLogEventDefaultRole] | None,
+        Field(
+            description="Roles the invitation grants in the team. Null on rows recorded before roles were recorded.",
+            title="Team Roles",
+        ),
+    ] = None
+
+
+class AuditLogEventInvitedUserTeamRoleUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["INVITED_USER_TEAM_ROLE_UPDATED"], Field(title="Event Type")
+    ]
+    invited_user_email: Annotated[str, Field(title="Invited User Email")]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[str, Field(title="Team Name")]
+    previous_role_name: Annotated[
+        str | None,
+        Field(
+            description="Previous membership role name in the team. Null when the invitation was newly added to the team. For a custom team role this is an internal placeholder, and previous_team_roles carries the granted roles.",
+            title="Previous Role Name",
+        ),
+    ]
+    new_role_name: Annotated[
+        str,
+        Field(
+            description="New membership role name in the team. For a custom team role this is an internal placeholder, and new_team_roles carries the granted roles.",
+            title="New Role Name",
+        ),
+    ]
+    previous_team_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles the invitation granted in the team before the change. Empty when the invitation was newly added to the team.",
+            title="Previous Team Roles",
+        ),
+    ]
+    new_team_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles the invitation grants in the team after the change.",
+            title="New Team Roles",
+        ),
+    ]
+
+
 class AuditLogEventLoopsCheckpointTtlUpdated(BaseModel):
     checkpoint_name: Annotated[
         str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
@@ -4739,6 +4899,53 @@ class AuditLogEventOrganizationCheckpointTtlPolicyUpdated(BaseModel):
             title="Previous Max Ttl Seconds",
         ),
     ] = None
+
+
+class AuditLogEventOrganizationDefaultRolesUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["ORGANIZATION_DEFAULT_ROLES_UPDATED"], Field(title="Event Type")
+    ]
+    organization_id: Annotated[
+        str, Field(description="ID of the organization.", title="Organization Id")
+    ]
+    previous_organization_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Organization roles new members started with before the change.",
+            title="Previous Organization Roles",
+        ),
+    ]
+    new_organization_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Organization roles new members start with.",
+            title="New Organization Roles",
+        ),
+    ]
+    previous_team_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles new members started with in the default team before the change.",
+            title="Previous Team Roles",
+        ),
+    ]
+    new_team_roles: Annotated[
+        list[AuditLogEventDefaultRole],
+        Field(
+            description="Roles new members start with in the default team.",
+            title="New Team Roles",
+        ),
+    ]
+
+
+class AuditLogEventOrganizationIpAllowlistUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["ORGANIZATION_IP_ALLOWLIST_UPDATED"], Field(title="Event Type")
+    ]
+    organization_id: Annotated[str, Field(title="Organization Id")]
+    organization_name: Annotated[str, Field(title="Organization Name")]
+    previous_cidrs: Annotated[list[str], Field(title="Previous Cidrs")]
+    new_cidrs: Annotated[list[str], Field(title="New Cidrs")]
 
 
 class AuditLogEventPredefinedIdentityProviderConfig(BaseModel):
@@ -4966,6 +5173,16 @@ class AuditLogEventTeamDeleted(BaseModel):
     team_name: Annotated[str, Field(title="Team Name")]
 
 
+class AuditLogEventTeamIpAllowlistUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["TEAM_IP_ALLOWLIST_UPDATED"], Field(title="Event Type")
+    ]
+    team_id: Annotated[str, Field(title="Team Id")]
+    team_name: Annotated[str, Field(title="Team Name")]
+    previous_cidrs: Annotated[list[str], Field(title="Previous Cidrs")]
+    new_cidrs: Annotated[list[str], Field(title="New Cidrs")]
+
+
 class AuditLogEventTeamUpdated(BaseModel):
     event_type: Annotated[Literal["TEAM_UPDATED"], Field(title="Event Type")]
     team_id: Annotated[str, Field(title="Team Id")]
@@ -4986,7 +5203,7 @@ class AuditLogEventTelemetryExportCreated(BaseModel):
         str, Field(title="Telemetry Export Configuration Id")
     ]
     export_type: Annotated[
-        Literal["logs", "metrics", "genai_traces"] | str | None,
+        Literal["logs", "metrics", "genai_traces", "traces"] | str | None,
         Field(title="Export Type"),
     ]
     event_type: Annotated[
@@ -5006,7 +5223,7 @@ class AuditLogEventTelemetryExportDeleted(BaseModel):
         str, Field(title="Telemetry Export Configuration Id")
     ]
     export_type: Annotated[
-        Literal["logs", "metrics", "genai_traces"] | str | None,
+        Literal["logs", "metrics", "genai_traces", "traces"] | str | None,
         Field(title="Export Type"),
     ]
     event_type: Annotated[
@@ -5019,7 +5236,7 @@ class AuditLogEventTelemetryExportUpdated(BaseModel):
         str, Field(title="Telemetry Export Configuration Id")
     ]
     export_type: Annotated[
-        Literal["logs", "metrics", "genai_traces"] | str | None,
+        Literal["logs", "metrics", "genai_traces", "traces"] | str | None,
         Field(title="Export Type"),
     ]
     event_type: Annotated[
@@ -5027,6 +5244,20 @@ class AuditLogEventTelemetryExportUpdated(BaseModel):
     ]
     credential_rotated: Annotated[bool, Field(title="Credential Rotated")]
     enabled: Annotated[bool | None, Field(title="Enabled")]
+    previous_endpoint_origin: Annotated[
+        str | None,
+        Field(
+            description="Scheme, host, and optional port before an endpoint change. Null for older events or when the endpoint did not change.",
+            title="Previous Endpoint Origin",
+        ),
+    ]
+    new_endpoint_origin: Annotated[
+        str | None,
+        Field(
+            description="Scheme, host, and optional port after an endpoint change. Null for older events or when the endpoint did not change.",
+            title="New Endpoint Origin",
+        ),
+    ]
 
 
 class AuditLogEventTrainingJobCheckpointTtlUpdated(BaseModel):
@@ -5174,7 +5405,27 @@ class AuditLogEventTrustRuleUpdated(BaseModel):
 class AuditLogEventUserInvited(BaseModel):
     event_type: Annotated[Literal["USER_INVITED"], Field(title="Event Type")]
     invited_user_email: Annotated[str, Field(title="Invited User Email")]
-    role_name: Annotated[str, Field(title="Role Name")]
+    role_name: Annotated[
+        str,
+        Field(
+            description="Membership role name in the organization. For a custom-role invitation this is an internal placeholder, and org_roles carries the granted roles.",
+            title="Role Name",
+        ),
+    ]
+    teams: Annotated[
+        list[AuditLogEventInvitedUserTeamAssignment] | None,
+        Field(
+            description="Teams and team roles the invite grants when accepted. Null when the inviting path did not record teams.",
+            title="Teams",
+        ),
+    ] = None
+    org_roles: Annotated[
+        list[AuditLogEventDefaultRole] | None,
+        Field(
+            description="Roles the invitation grants in the organization. Null on rows recorded before roles were recorded, or when the inviting path did not record them.",
+            title="Org Roles",
+        ),
+    ] = None
 
 
 class AuditLogEventUserJoinedOrganization(BaseModel):
@@ -5390,27 +5641,28 @@ class Model(BaseModel):
     deployments_count: Annotated[
         int,
         Field(
-            description="Number of deployments of the model", title="Deployments Count"
+            description="Number of deployments of the model that the caller can read",
+            title="Deployments Count",
         ),
     ]
     production_deployment_id: Annotated[
         str | None,
         Field(
-            description="Unique identifier of the production deployment of the model",
+            description="Unique identifier of the production deployment of the model, or null if it has none or the caller can't read it",
             title="Production Deployment Id",
         ),
     ]
     development_deployment_id: Annotated[
         str | None,
         Field(
-            description="Unique identifier of the development deployment of the model",
+            description="Unique identifier of the development deployment of the model, or null if it has none or the caller can't read it",
             title="Development Deployment Id",
         ),
     ]
     instance_type_name: Annotated[
         str,
         Field(
-            description="Name of the instance type for the production deployment of the model",
+            description="Instance type of a readable deployment, or an empty string when deployment access is withheld",
             title="Instance Type Name",
         ),
     ]
@@ -6372,6 +6624,13 @@ class SignSSHCertificateResponse(BaseModel):
             title="Ssh Cert Expires At",
         ),
     ]
+    ssh_host_public_key: Annotated[
+        str | None,
+        Field(
+            description="The ed25519 host public key most recently reported by the replica's pod, in 'ssh-ed25519 <base64>' form. Null when no key has been recorded for that replica yet, and always null for inference deployments. It changes when the pod is recreated. Clients should pin it for the connection and treat null or a mismatch as a failure, not as permission to connect unverified. After pod replacement, the previous key may be returned until the new pod successfully reports its key. On mismatch, request a new certificate and retry with the newly returned key. The replica offers only this ed25519 host key.",
+            title="Ssh Host Public Key",
+        ),
+    ] = None
 
 
 class AutoscalingScheduleSettings(BaseModel):
@@ -6775,7 +7034,8 @@ class Chain(BaseModel):
     deployments_count: Annotated[
         int,
         Field(
-            description="Number of deployments of the chain", title="Deployments Count"
+            description="Number of chain deployments the caller can read",
+            title="Deployments Count",
         ),
     ]
     team_name: Annotated[
@@ -7197,44 +7457,18 @@ class CreateTrainingJobAccelerator(BaseModel):
     ]
 
 
-class CreateTrainingJobCompute(BaseModel):
-    node_count: Annotated[
-        int,
+class CreateTrainingJobFabric(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    use_rdma: Annotated[
+        bool | None,
         Field(
-            description="Number of nodes for the training job.",
-            examples=[1],
-            title="Node Count",
-        ),
-    ] = 1
-    cpu_count: Annotated[
-        int,
-        Field(
-            description="Number of cpus for the training job.",
-            examples=[1],
-            title="Cpu Count",
-        ),
-    ] = 1
-    memory: Annotated[
-        str,
-        Field(
-            description="Memory for the training job.", examples=["2Gi"], title="Memory"
-        ),
-    ] = "2Gi"
-    accelerator: Annotated[
-        CreateTrainingJobAccelerator | None,
-        Field(
-            description="GPU specification for the training job",
-            examples=[{"accelerator": "H100", "count": 2}],
+            description="Whether the job needs an RDMA network fabric. Requires a GPU.",
+            examples=[True],
+            title="Use Rdma",
         ),
     ] = None
-    availability_model: Annotated[
-        Literal["standard", "spot"] | str,
-        Field(
-            description="Capacity guarantee for the job. Defaults to 'standard'. 'standard' runs on capacity that is not preempted. 'spot' runs on interruptible capacity that may be preempted; you are responsible for checkpointing your own progress.",
-            examples=["spot"],
-            title="AvailabilityModelV1",
-        ),
-    ] = "standard"
 
 
 class CreateTrainingJobOIDCConfig(BaseModel):
@@ -10571,7 +10805,6 @@ class AccessResource(BaseModel):
             "MODEL_API",
             "SECRET",
             "SERVICE_ACCOUNT",
-            "TRAINING_LOOPS",
             "TRAINING_PROJECT",
             "VOLUME",
             "WEBHOOK_CONFIG",
@@ -10901,6 +11134,8 @@ class PredefinedIdentityProvider(BaseModel):
             "AZURE_MANAGED_IDENTITY_V1",
             "AZURE_MANAGED_IDENTITY_V2",
             "AZURE_AKS",
+            "GCP_GKE",
+            "GITLAB",
         ]
         | str,
         Field(
@@ -10960,7 +11195,7 @@ class IssuerUrl(RootModel[str]):
     root: Annotated[
         str | None,
         Field(
-            description="The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, or Azure Kubernetes Service, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.",
+            description="The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, or Google Kubernetes Engine, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.",
             max_length=1024,
             title="Issuer Url",
         ),
@@ -10978,6 +11213,8 @@ class PredefinedIdentityProviderConfig(BaseModel):
             "AZURE_MANAGED_IDENTITY_V1",
             "AZURE_MANAGED_IDENTITY_V2",
             "AZURE_AKS",
+            "GCP_GKE",
+            "GITLAB",
         ]
         | str,
         Field(
@@ -10988,7 +11225,7 @@ class PredefinedIdentityProviderConfig(BaseModel):
     issuer_url: Annotated[
         IssuerUrl | None,
         Field(
-            description="The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, or Azure Kubernetes Service, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.",
+            description="The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, or Google Kubernetes Engine, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.",
             title="Issuer Url",
         ),
     ] = None
@@ -11008,6 +11245,8 @@ class CreatePredefinedIdentityProviderConfig(BaseModel):
             "AZURE_MANAGED_IDENTITY_V1",
             "AZURE_MANAGED_IDENTITY_V2",
             "AZURE_AKS",
+            "GCP_GKE",
+            "GITLAB",
         ]
         | str,
         Field(
@@ -11018,7 +11257,7 @@ class CreatePredefinedIdentityProviderConfig(BaseModel):
     issuer_url: Annotated[
         IssuerUrl | None,
         Field(
-            description="The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, or Azure Kubernetes Service, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.",
+            description="The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, or Google Kubernetes Engine, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.",
             title="Issuer Url",
         ),
     ] = None
@@ -11101,6 +11340,8 @@ class VerifyPredefinedIdentityProviderConfig(BaseModel):
             "AZURE_MANAGED_IDENTITY_V1",
             "AZURE_MANAGED_IDENTITY_V2",
             "AZURE_AKS",
+            "GCP_GKE",
+            "GITLAB",
         ]
         | str,
         Field(
@@ -11111,7 +11352,7 @@ class VerifyPredefinedIdentityProviderConfig(BaseModel):
     issuer_url: Annotated[
         str | None,
         Field(
-            description="The issuer to check, for AWS IAM, Amazon EKS, Azure managed identity, and Azure Kubernetes Service, in the format the predefined identity providers endpoint shows",
+            description="The issuer to check, for AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, and Google Kubernetes Engine, in the format the predefined identity providers endpoint shows",
             title="Issuer Url",
         ),
     ] = None
@@ -11492,7 +11733,6 @@ class AccessPermissionCategory(BaseModel):
                 "MODEL_API",
                 "SECRET",
                 "SERVICE_ACCOUNT",
-                "TRAINING_LOOPS",
                 "TRAINING_PROJECT",
                 "VOLUME",
                 "WEBHOOK_CONFIG",
@@ -11740,7 +11980,6 @@ class AccessResourceRequest(BaseModel):
             "MODEL_API",
             "SECRET",
             "SERVICE_ACCOUNT",
-            "TRAINING_LOOPS",
             "TRAINING_PROJECT",
             "VOLUME",
             "WEBHOOK_CONFIG",
@@ -11921,6 +12160,42 @@ class CheckAccessResponse(BaseModel):
     ]
 
 
+class Audience(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="ID of the trust rule to check the JWT against. Leave it out when you send `identity_provider_id`.",
+            examples=["abcd1234"],
+            max_length=64,
+            title="Audience",
+        ),
+    ] = None
+
+
+class IdentityProviderId(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="Only for clients that can't send `audience`, such as the OpenAI Python SDK. Despite its name, this is not a Baseten identity provider ID: it holds `trust-rule-` followed by the trust rule's ID. Send it with `service_account_id` and without `audience`.",
+            examples=["trust-rule-abcd1234"],
+            max_length=75,
+            title="Identity Provider Id",
+        ),
+    ] = None
+
+
+class ServiceAccountId2(RootModel[str]):
+    root: Annotated[
+        str | None,
+        Field(
+            description="ID of the trust rule's service account. Required with `identity_provider_id`, and accepted only with it. The exchange fails if this isn't the rule's service account.",
+            examples=["wxyz5678"],
+            max_length=64,
+            title="Service Account Id",
+        ),
+    ] = None
+
+
 class AccessTokenLifetimeSeconds(RootModel[int]):
     root: Annotated[
         int | None,
@@ -11959,14 +12234,29 @@ class TokenExchangeRequest(BaseModel):
         ),
     ]
     audience: Annotated[
-        str,
+        Audience | None,
         Field(
-            description="ID of the trust rule to check the JWT against",
+            description="ID of the trust rule to check the JWT against. Leave it out when you send `identity_provider_id`.",
             examples=["abcd1234"],
-            max_length=64,
             title="Audience",
         ),
-    ]
+    ] = None
+    identity_provider_id: Annotated[
+        IdentityProviderId | None,
+        Field(
+            description="Only for clients that can't send `audience`, such as the OpenAI Python SDK. Despite its name, this is not a Baseten identity provider ID: it holds `trust-rule-` followed by the trust rule's ID. Send it with `service_account_id` and without `audience`.",
+            examples=["trust-rule-abcd1234"],
+            title="Identity Provider Id",
+        ),
+    ] = None
+    service_account_id: Annotated[
+        ServiceAccountId2 | None,
+        Field(
+            description="ID of the trust rule's service account. Required with `identity_provider_id`, and accepted only with it. The exchange fails if this isn't the rule's service account.",
+            examples=["wxyz5678"],
+            title="Service Account Id",
+        ),
+    ] = None
     requested_token_type: Annotated[
         str | None,
         Field(
@@ -12249,6 +12539,13 @@ class GridRouteTargetIntelligent(BaseModel):
     ]
 
 
+class GridRouteUpstreamErrorFallbackCondition(BaseModel):
+    type: Annotated[
+        Literal["UPSTREAM_ERROR"],
+        Field(description="Met by an upstream status of 400 or above.", title="Type"),
+    ]
+
+
 class UpsertGridRouteTargetBasetenModelAPI(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -12320,6 +12617,16 @@ class UpsertGridRouteTargetIntelligent(BaseModel):
     ]
 
 
+class UpsertGridRouteUpstreamErrorFallbackCondition(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Annotated[
+        Literal["UPSTREAM_ERROR"],
+        Field(description="Met by an upstream status of 400 or above.", title="Type"),
+    ]
+
+
 class TeamId6(RootModel[str]):
     root: Annotated[
         str | None,
@@ -12352,51 +12659,6 @@ class Description4(RootModel[str]):
             description="Short description of the route. Omit for no description; null is not accepted.",
             examples=["Assistant for code review and debugging."],
             max_length=1000,
-            title="Description",
-        ),
-    ] = None
-
-
-class CreateGridRouteRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    team_id: Annotated[
-        TeamId6 | None,
-        Field(
-            description="Identifier of the team that owns the route.",
-            examples=["abc1234"],
-            title="Team Id",
-        ),
-    ] = None
-    display_name: Annotated[
-        DisplayName | None,
-        Field(
-            description="Display label. Omit to use the route's name; required for INTELLIGENT targets. Null is not accepted.",
-            examples=["Assistant"],
-            title="Display Name",
-        ),
-    ] = None
-    target: Annotated[
-        Annotated[
-            UpsertGridRouteTargetBasetenModelAPI
-            | UpsertGridRouteTargetConnection
-            | UpsertGridRouteTargetIntelligent,
-            Field(
-                description="Upstream target for the route. CONNECTION targets use the provider and credentials of a connection owned by the route's team. INTELLIGENT targets need at least one of the route classifier's models, and one of its fallback models, servable by the team.",
-                discriminator="type",
-                examples=[{"model": "zai-org/GLM-5.3", "type": "BASETEN_MODEL_API"}],
-                title="Target",
-            ),
-        ]
-        | dict[str, Any],
-        Field(union_mode="left_to_right"),
-    ]
-    description: Annotated[
-        Description4 | None,
-        Field(
-            description="Short description of the route. Omit for no description; null is not accepted.",
-            examples=["Assistant for code review and debugging."],
             title="Description",
         ),
     ] = None
@@ -12463,7 +12725,7 @@ class GridRouteUsageResult(BaseModel):
         ),
     ] = None
     harness: Annotated[
-        Literal["CLAUDE_CODE", "OPENCODE", "CODEX", "PI"] | str | None,
+        Literal["CLAUDE_CODE", "OPENCODE", "CODEX", "PI", "OMP"] | str | None,
         Field(
             description="Coding harness. Null when not grouping by HARNESS, when no harness was recorded (including usage from before harness tracking), or when the recorded harness is not recognized by this API version."
         ),
@@ -12550,28 +12812,6 @@ class DisplayName1(RootModel[str]):
             examples=["Assistant"],
             max_length=255,
             min_length=1,
-            title="Display Name",
-        ),
-    ] = None
-
-
-class UpdateGridRouteRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    description: Annotated[
-        Description5 | None,
-        Field(
-            description="New description. Omit to keep the current description; use an empty string to clear it. Null is not accepted.",
-            examples=["Assistant for code review and debugging."],
-            title="Description",
-        ),
-    ] = None
-    display_name: Annotated[
-        DisplayName1 | None,
-        Field(
-            description="New display label. Omit to keep the current label; null is not accepted.",
-            examples=["Assistant"],
             title="Display Name",
         ),
     ] = None
@@ -13417,7 +13657,7 @@ class EndpointTombstone(BaseModel):
     ]
 
 
-class Targets(RootModel[list[EndpointTargetRequest]]):
+class Targets2(RootModel[list[EndpointTargetRequest]]):
     root: Annotated[
         list[EndpointTargetRequest] | None,
         Field(
@@ -13456,7 +13696,7 @@ class Targets(RootModel[list[EndpointTargetRequest]]):
 
 class UpdateEndpointRequest(BaseModel):
     targets: Annotated[
-        Targets | None,
+        Targets2 | None,
         Field(
             description="The endpoint's upstream targets. Exactly one target is supported at this time.",
             examples=[
@@ -13906,6 +14146,49 @@ class SandboxFilesystem(BaseModel):
     ] = None
 
 
+class SandboxFirewallConfig(BaseModel):
+    rulesets: Annotated[
+        list[Literal["default", "proxy"] | str] | None,
+        Field(
+            description="Rulesets to apply. default applies no restriction; proxy allows outbound traffic only to the platform proxy (plus DNS and the platform's own traffic) and requires proxy settings.",
+            examples=[["proxy"]],
+            min_length=1,
+        ),
+    ] = None
+
+
+class SandboxProxyTarget(BaseModel):
+    body: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Body fields to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.",
+            examples=[{"user": "baseten-api-review-0916"}],
+        ),
+    ] = None
+    destinations: Annotated[
+        list[str] | None,
+        Field(
+            description='Destination domains this rule applies to. Use ["*"] for a global rule that matches all destinations.',
+            examples=[["api.openai.com"]],
+        ),
+    ] = None
+    headers: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Headers to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.",
+            examples=[{"Authorization": "Bearer {{SECRET:openai-key}}"}],
+        ),
+    ] = None
+    secrets: Annotated[
+        dict[str, str] | None,
+        Field(
+            repr=False,
+            description="Named secret values for this routing rule, referenced in headers/body via {{SECRET:name}}. Stored encrypted at rest. Write-only: never returned in API responses.",
+            examples=[{"openai-key": "sk-proj-demo-not-a-valid-api-key"}],
+        ),
+    ] = None
+
+
 class SandboxApiPagination(BaseModel):
     has_more: Annotated[
         bool, Field(description="Whether another page is available.", examples=[True])
@@ -14013,6 +14296,7 @@ class PushSandboxImageRequest(BaseModel):
     docker_config: Annotated[
         str | None,
         Field(
+            repr=False,
             description="Optional serialized registry authentication configuration for importing a private image. Used only when image is supplied; never returned.",
             examples=[
                 '{"auths":{"https://index.docker.io/v1/":{"auth":"YjEwLXJldmlldzpkZW1vLW5vdC1hLXZhbGlkLXJlZ2lzdHJ5LXRva2Vu"}}}'
@@ -15870,6 +16154,8 @@ class GetAccessIdentityProvidersParams(BaseModel):
             "AZURE_MANAGED_IDENTITY_V1",
             "AZURE_MANAGED_IDENTITY_V2",
             "AZURE_AKS",
+            "GCP_GKE",
+            "GITLAB",
         ]
         | str
         | None,
@@ -16014,7 +16300,7 @@ class GetGridRoutesUsageParams(BaseModel):
         ),
     ] = None
     harnesses: Annotated[
-        list[Literal["CLAUDE_CODE", "OPENCODE", "CODEX", "PI"] | str] | None,
+        list[Literal["CLAUDE_CODE", "OPENCODE", "CODEX", "PI", "OMP"] | str] | None,
         Field(
             description="Return only usage for these harnesses, repeated once per harness. Omit to include all usage, including usage with no recorded harness.",
             title="Harnesses",
@@ -16157,6 +16443,65 @@ class ListDrivesParams(BaseModel):
             min_length=1,
         ),
     ] = None
+
+
+class TelemetryExportConfig(BaseModel):
+    id: Annotated[
+        str,
+        Field(description="Unique identifier of the export configuration", title="Id"),
+    ]
+    export_type: Annotated[
+        Literal["LOGS", "METRICS", "GENAI_TRACES", "TRACES"] | str,
+        Field(
+            description="Kind of telemetry the configuration exports",
+            title="TelemetryExportTypeV1",
+        ),
+    ]
+    endpoint: Annotated[str, Field(description="OTLP endpoint", title="Endpoint")]
+    protocol: Annotated[
+        Literal["OTLP_HTTP"] | str,
+        Field(description="OTLP protocol", title="TelemetryExportProtocolV1"),
+    ]
+    metrics_temporality: Annotated[
+        Literal["CUMULATIVE", "DELTA"] | str | None,
+        Field(
+            description="Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types."
+        ),
+    ]
+    auth_header_name: Annotated[
+        str, Field(description="Authentication header name", title="Auth Header Name")
+    ]
+    additional_headers: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Up to 3 additional HTTP headers sent with each export request. Do not include secrets. Baseten stores these values in plaintext and returns them to callers who can edit the export configuration. Without edit permission, you receive null. With edit permission, you receive an empty object if no headers are configured.",
+            title="Additional Headers",
+        ),
+    ]
+    enabled: Annotated[
+        bool, Field(description="Whether exporting is enabled", title="Enabled")
+    ]
+    sample_percentage: Annotated[
+        SamplePercentage | None,
+        Field(
+            description="Percentage of requests traced for TRACES exports, from 1 to 100. Null for other export types.",
+            title="Sample Percentage",
+        ),
+    ]
+    created_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="Time the configuration was created in ISO 8601 format",
+            title="Created At",
+        ),
+    ]
+
+
+class TelemetryExportConfigs(BaseModel):
+    configs: Annotated[
+        list[TelemetryExportConfig],
+        Field(description="Telemetry export configurations", title="Configs"),
+    ]
 
 
 class Volume(BaseModel):
@@ -17197,7 +17542,7 @@ class TrafficRoutingRule(BaseModel):
     targets: Annotated[
         list[TrafficRoutingTarget],
         Field(
-            description="Where the rule sends traffic. Empty if the target has been deleted.",
+            description="Where the rule sends traffic. Empty if the target was deleted or the caller cannot read the target deployment.",
             title="Targets",
         ),
     ]
@@ -17593,17 +17938,21 @@ class ChainEnvironment(BaseModel):
     ]
     current_deployment: Annotated[
         ChainDeployment | None,
-        Field(description="Current chain deployment of the environment"),
+        Field(
+            description="Current chain deployment of the environment, or null if it has none or the caller can't read the environment's deployments"
+        ),
     ]
     candidate_deployment: Annotated[
         ChainDeployment | None,
         Field(
-            description="Candidate chain deployment being promoted to the environment, if a promotion is in progress"
+            description="Candidate chain deployment being promoted to the environment, if a promotion is in progress. Null if the caller can't read the environment's deployments"
         ),
     ] = None
     in_progress_promotion: Annotated[
         InProgressPromotion | None,
-        Field(description="Details of the in-progress promotion, if any"),
+        Field(
+            description="Details of the in-progress promotion, if any. Null if the caller can't read the environment's deployments"
+        ),
     ] = None
 
 
@@ -17681,7 +18030,10 @@ class TrainingJob(BaseModel):
         ),
     ] = None
     instance_type: Annotated[
-        InstanceType, Field(description="Instance type of the training job.")
+        InstanceType,
+        Field(
+            description="Instance type per node. GPU jobs report CPU and host memory limits from the current cloud resource profile when available. Otherwise, the instance catalog provides both values. Limits can differ from historical container limits."
+        ),
     ]
     node_count: Annotated[
         int,
@@ -17892,6 +18244,52 @@ class CreateJobWeightConfig(BaseModel):
     ] = None
 
 
+class CreateTrainingJobCompute(BaseModel):
+    node_count: Annotated[
+        int,
+        Field(
+            description="Number of nodes for the training job.",
+            examples=[1],
+            title="Node Count",
+        ),
+    ] = 1
+    cpu_count: Annotated[
+        int,
+        Field(
+            description="Number of cpus for the training job.",
+            examples=[1],
+            title="Cpu Count",
+        ),
+    ] = 1
+    memory: Annotated[
+        str,
+        Field(
+            description="Memory for the training job.", examples=["2Gi"], title="Memory"
+        ),
+    ] = "2Gi"
+    accelerator: Annotated[
+        CreateTrainingJobAccelerator | None,
+        Field(
+            description="GPU specification for the training job",
+            examples=[{"accelerator": "H100", "count": 2}],
+        ),
+    ] = None
+    availability_model: Annotated[
+        Literal["standard", "spot"] | str,
+        Field(
+            description="Capacity guarantee for the job. Defaults to 'standard'. 'standard' runs on capacity that is not preempted. 'spot' runs on interruptible capacity that may be preempted; you are responsible for checkpointing your own progress.",
+            examples=["spot"],
+            title="AvailabilityModelV1",
+        ),
+    ] = "standard"
+    fabric: Annotated[
+        CreateTrainingJobFabric | None,
+        Field(
+            description="Network fabric requirements for the training job. RDMA is available only to organizations with it enabled, on supported Alibaba clusters."
+        ),
+    ] = None
+
+
 class CreateTrainingJobRuntime(BaseModel):
     start_commands: Annotated[
         list[str] | None,
@@ -17909,6 +18307,7 @@ class CreateTrainingJobRuntime(BaseModel):
             title="Environment Variables",
         ),
     ] = None
+    runtime_secrets: Annotated[list[str] | None, Field(title="Runtime Secrets")] = None
     artifacts: Annotated[
         list[CreateTrainingJobS3Artifact] | None,
         Field(description="Runtime artifacts for the training job.", title="Artifacts"),
@@ -18877,6 +19276,13 @@ class CreateLLMModelRequest(BaseModel):
             title="Secrets",
         ),
     ] = None
+    runtime_secrets: Annotated[
+        list[str] | None,
+        Field(
+            description="Names of the secrets the deployment's pods may read, as in a Truss config. When set, the pods get only these and hf_access_token. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here. Can't be set with secrets.",
+            title="Runtime Secrets",
+        ),
+    ] = None
     name: Annotated[str, Field(description="Name of the model", title="Name")]
 
 
@@ -18995,6 +19401,13 @@ class CreateLLMModelVersionRequest(BaseModel):
             description="Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.",
             examples=[{"DOCKER_REGISTRY_https://index.docker.io/v1/": None}],
             title="Secrets",
+        ),
+    ] = None
+    runtime_secrets: Annotated[
+        list[str] | None,
+        Field(
+            description="Names of the secrets the deployment's pods may read, as in a Truss config. When set, the pods get only these and hf_access_token. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here. Can't be set with secrets.",
+            title="Runtime Secrets",
         ),
     ] = None
 
@@ -19716,6 +20129,52 @@ class ExploreMetadataResponse(BaseModel):
     ]
 
 
+class Conditions(RootModel[GridRouteUpstreamErrorFallbackCondition | dict[str, Any]]):
+    root: Annotated[
+        Annotated[GridRouteUpstreamErrorFallbackCondition, Field(discriminator="type")]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
+class GridRouteFallbackRule(BaseModel):
+    targets: Annotated[
+        list[
+            Annotated[
+                Annotated[
+                    GridRouteTargetBasetenModelAPI
+                    | GridRouteTargetConnection
+                    | GridRouteTargetIntelligent,
+                    Field(discriminator="type"),
+                ]
+                | dict[str, Any],
+                Field(union_mode="left_to_right"),
+            ]
+        ],
+        Field(
+            description="Fallback waterfall, in the order it is tried. Entered when any of `conditions` is met on `target`; each failure moves to the next target until one succeeds.",
+            title="Targets",
+        ),
+    ]
+    conditions: Annotated[
+        list[Conditions],
+        Field(
+            description="Conditions on `target` that send a request down `targets`.",
+            title="Conditions",
+        ),
+    ]
+
+
+class GridRouteFallbacks(BaseModel):
+    rules: Annotated[
+        list[GridRouteFallbackRule],
+        Field(
+            description="Fallback rules for the route. At most one rule is supported today. Empty when the route has no fallback rules.",
+            title="Rules",
+        ),
+    ]
+
+
 class GridRouteMetadata(BaseModel):
     slug: Annotated[
         str | None,
@@ -19849,6 +20308,12 @@ class GridRoute(BaseModel):
         | dict[str, Any],
         Field(union_mode="left_to_right"),
     ]
+    fallbacks: Annotated[
+        GridRouteFallbacks,
+        Field(
+            description="Fallback settings for the route. When any condition in a rule's `conditions` is met on `target`, the gateway enters that rule's `targets` waterfall: it tries `targets` in order, moving to the next one on any failure, until one succeeds. If all of them fail, the primary error is returned. UPSTREAM_ERROR is met by an upstream status of 400 or above."
+        ),
+    ]
     metadata: Annotated[
         GridRouteMetadata | None,
         Field(
@@ -19874,6 +20339,156 @@ class GridRoutesResponse(BaseModel):
     pagination: Annotated[
         PaginationResponse, Field(description="Pagination metadata for the page.")
     ]
+
+
+class Conditions1(
+    RootModel[UpsertGridRouteUpstreamErrorFallbackCondition | dict[str, Any]]
+):
+    root: Annotated[
+        Annotated[
+            UpsertGridRouteUpstreamErrorFallbackCondition, Field(discriminator="type")
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
+class UpsertGridRouteFallbackRule(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    targets: Annotated[
+        list[
+            Annotated[
+                Annotated[
+                    UpsertGridRouteTargetBasetenModelAPI
+                    | UpsertGridRouteTargetConnection
+                    | UpsertGridRouteTargetIntelligent,
+                    Field(discriminator="type"),
+                ]
+                | dict[str, Any],
+                Field(union_mode="left_to_right"),
+            ]
+        ],
+        Field(
+            description="Fallback waterfall, in the order it is tried. Entered when any of `conditions` is met on `target`; each failure moves to the next target until one succeeds, and the primary error is returned if all fail. At least one, with no target listed twice. Each needs known API formats and, unless the route is INTELLIGENT, must share an API format with `target`. INTELLIGENT targets are not supported as fallback targets.",
+            examples=[
+                [
+                    {
+                        "connection_id": "abc1234",
+                        "model": "claude-opus-5-5",
+                        "type": "CONNECTION",
+                    }
+                ]
+            ],
+            min_length=1,
+            title="Targets",
+        ),
+    ]
+    conditions: Annotated[
+        list[Conditions1],
+        Field(
+            description="Conditions on `target` that send a request down `targets`. At least one, with no condition type listed twice.",
+            examples=[[{"type": "UPSTREAM_ERROR"}]],
+            min_length=1,
+            title="Conditions",
+        ),
+    ]
+
+
+class UpsertGridRouteFallbacks(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    rules: Annotated[
+        list[UpsertGridRouteFallbackRule],
+        Field(
+            description="Fallback rules for the route. At most one rule is supported today. Send [] for no fallback rules.",
+            examples=[
+                [
+                    {
+                        "conditions": [{"type": "UPSTREAM_ERROR"}],
+                        "targets": [
+                            {
+                                "connection_id": "abc1234",
+                                "model": "claude-opus-5-5",
+                                "type": "CONNECTION",
+                            }
+                        ],
+                    }
+                ]
+            ],
+            max_length=1,
+            title="Rules",
+        ),
+    ]
+
+
+class CreateGridRouteRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    team_id: Annotated[
+        TeamId6 | None,
+        Field(
+            description="Identifier of the team that owns the route.",
+            examples=["abc1234"],
+            title="Team Id",
+        ),
+    ] = None
+    display_name: Annotated[
+        DisplayName | None,
+        Field(
+            description="Display label. Omit to use the route's name; required for INTELLIGENT targets. Null is not accepted.",
+            examples=["Assistant"],
+            title="Display Name",
+        ),
+    ] = None
+    target: Annotated[
+        Annotated[
+            UpsertGridRouteTargetBasetenModelAPI
+            | UpsertGridRouteTargetConnection
+            | UpsertGridRouteTargetIntelligent,
+            Field(
+                description="Upstream target for the route. CONNECTION targets use the provider and credentials of a connection owned by the route's team. INTELLIGENT targets need at least one of the route classifier's models, and one of its fallback models, servable by the team.",
+                discriminator="type",
+                examples=[{"model": "zai-org/GLM-5.3", "type": "BASETEN_MODEL_API"}],
+                title="Target",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+    description: Annotated[
+        Description4 | None,
+        Field(
+            description="Short description of the route. Omit for no description; null is not accepted.",
+            examples=["Assistant for code review and debugging."],
+            title="Description",
+        ),
+    ] = None
+    fallbacks: Annotated[
+        UpsertGridRouteFallbacks | None,
+        Field(
+            description="Fallback settings for the route. When any condition in a rule's `conditions` is met on `target`, the gateway enters that rule's `targets` waterfall: it tries `targets` in order, moving to the next one on any failure, until one succeeds. If all of them fail, the primary error is returned. UPSTREAM_ERROR is met by an upstream status of 400 or above. Omit for no fallbacks; null is not accepted.",
+            examples=[
+                {
+                    "rules": [
+                        {
+                            "conditions": [{"type": "UPSTREAM_ERROR"}],
+                            "targets": [
+                                {
+                                    "connection_id": "abc1234",
+                                    "model": "claude-opus-5-5",
+                                    "type": "CONNECTION",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            ],
+        ),
+    ] = None
 
 
 class GridRouteUsageBucket(BaseModel):
@@ -19903,11 +20518,55 @@ class GridRouteUsageResponse(BaseModel):
     ]
 
 
+class UpdateGridRouteRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    description: Annotated[
+        Description5 | None,
+        Field(
+            description="New description. Omit to keep the current description; use an empty string to clear it. Null is not accepted.",
+            examples=["Assistant for code review and debugging."],
+            title="Description",
+        ),
+    ] = None
+    display_name: Annotated[
+        DisplayName1 | None,
+        Field(
+            description="New display label. Omit to keep the current label; null is not accepted.",
+            examples=["Assistant"],
+            title="Display Name",
+        ),
+    ] = None
+    fallbacks: Annotated[
+        UpsertGridRouteFallbacks | None,
+        Field(
+            description="Fallback settings for the route. When any condition in a rule's `conditions` is met on `target`, the gateway enters that rule's `targets` waterfall: it tries `targets` in order, moving to the next one on any failure, until one succeeds. If all of them fail, the primary error is returned. UPSTREAM_ERROR is met by an upstream status of 400 or above. Replaces the route's fallbacks. Omit to keep the current fallbacks; send {\"rules\": []} to remove them. Null is not accepted.",
+            examples=[
+                {
+                    "rules": [
+                        {
+                            "conditions": [{"type": "UPSTREAM_ERROR"}],
+                            "targets": [
+                                {
+                                    "connection_id": "abc1234",
+                                    "model": "claude-opus-5-5",
+                                    "type": "CONNECTION",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            ],
+        ),
+    ] = None
+
+
 class GridHarnessModel(BaseModel):
     source: Annotated[
         Literal["user", "team"] | str,
         Field(
-            description="Where this role's route comes from. `team` covers both a route a team admin set and the default chosen from the team's Model API routes.",
+            description="`team` covers explicit team choices and automatic defaults from the team's routes.",
             title="GridSettingSourceV1",
         ),
     ]
@@ -19952,6 +20611,12 @@ class UpdateGridHarnessDefaults(BaseModel):
         ),
     ] = None
     pi: Annotated[
+        UpdateGridHarnessModels | None,
+        Field(
+            description="Route IDs for the model roles to change; roles left out are unchanged. Every route must belong to the team. Pass null to clear every role, or omit to leave the harness unchanged."
+        ),
+    ] = None
+    omp: Annotated[
         UpdateGridHarnessModels | None,
         Field(
             description="Route IDs for the model roles to change; roles left out are unchanged. Every route must belong to the team. Pass null to clear every role, or omit to leave the harness unchanged."
@@ -20310,6 +20975,53 @@ class GetSandboxConfigurationResponse(BaseModel):
             description="Available Carbon-compatible regions, sorted by name. Empty when none are available."
         ),
     ]
+
+
+class SandboxProxyConfig(BaseModel):
+    allowed_domains: Annotated[
+        list[str] | None,
+        Field(
+            description="List of allowed external domains (allowlist). When set, only these domains are reachable through the proxy. Supports wildcards (e.g. *.storage.example.com). Enforced by the platform proxy; set firewall.rulesets to [proxy] to apply it to every process in the sandbox, including those that ignore the proxy environment variables.",
+            examples=[
+                [
+                    "api.openai.com",
+                    "pypi.org",
+                    "files.pythonhosted.org",
+                    "registry.npmjs.org",
+                ]
+            ],
+        ),
+    ] = None
+    bypass: Annotated[
+        list[str] | None,
+        Field(
+            description="Domains that bypass the proxy entirely via the NO_PROXY directive. Traffic to these destinations goes direct, not through the CONNECT tunnel. Supports wildcards. Note that localhost, private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), 169.254.169.254, .local and .internal are always bypassed by default. Not usable with firewall.rulesets [proxy], which blocks direct connections to these domains.",
+            examples=[["registry.npmjs.org"]],
+        ),
+    ] = None
+    forbidden_domains: Annotated[
+        list[str] | None,
+        Field(
+            description="List of forbidden external domains (denylist). When set, all domains except these are reachable through the proxy. Supports wildcards (e.g. *.malware.com). Cannot be combined with allowed_domains. Enforced by the platform proxy; set firewall.rulesets to [proxy] to apply it to every process in the sandbox, including those that ignore the proxy environment variables.",
+            examples=[["facebook.com", "*.facebook.com"]],
+        ),
+    ] = None
+    routing: Annotated[
+        list[SandboxProxyTarget] | None,
+        Field(
+            description='Per-destination routing rules with header/body injection and secrets. Use destinations ["*"] for global rules that apply to all destinations.',
+            examples=[
+                [
+                    {
+                        "destinations": ["api.openai.com"],
+                        "headers": {"Authorization": "Bearer {{SECRET:openai-key}}"},
+                        "body": {"user": "baseten-api-review-0916"},
+                        "secrets": {"openai-key": "sk-proj-demo-not-a-valid-api-key"},
+                    }
+                ]
+            ],
+        ),
+    ] = None
 
 
 class ListSandboxImagesResponse(BaseModel):
@@ -20765,17 +21477,22 @@ class Environment(BaseModel):
         str, Field(description="Unique identifier of the model", title="Model Id")
     ]
     current_deployment: Annotated[
-        Deployment | None, Field(description="Current deployment of the environment")
+        Deployment | None,
+        Field(
+            description="Current deployment of the environment, or null if it has none or the caller can't read the environment's deployments"
+        ),
     ]
     candidate_deployment: Annotated[
         Deployment | None,
         Field(
-            description="Candidate deployment being promoted to the environment, if a promotion is in progress"
+            description="Candidate deployment being promoted to the environment, if a promotion is in progress. Null if the caller can't read the environment's deployments"
         ),
     ] = None
     in_progress_promotion: Annotated[
         InProgressPromotion | None,
-        Field(description="Details of the in-progress promotion, if any"),
+        Field(
+            description="Details of the in-progress promotion, if any. Null if the caller can't read the environment's deployments"
+        ),
     ] = None
     autoscaling_settings: Annotated[
         AutoscalingSettings,
@@ -21153,6 +21870,7 @@ class GridHarnessDefaults(BaseModel):
     ]
     codex: Annotated[GridHarnessModels, Field(description="Default models for Codex.")]
     pi: Annotated[GridHarnessModels, Field(description="Default models for Pi.")]
+    omp: Annotated[GridHarnessModels, Field(description="Default models for omp.")]
 
 
 class GridTeamSettings(BaseModel):
@@ -21168,7 +21886,7 @@ class GridTeamSettings(BaseModel):
     harness_defaults: Annotated[
         GridHarnessDefaults,
         Field(
-            description="Route for each model role of each coding harness. A role with no route set by a team admin uses the default chosen from the team's Model API routes: the recommended model for `primary` and the lowest-priced model for `background`. These defaults never use external-provider routes."
+            description="Unless set by a team admin, `primary` uses the recommended Model API route. `background` uses the compatible direct team route with the lowest uncached input price, then output price, across Model APIs and external providers. Routes without both prices are skipped."
         ),
     ]
     spend_limit: Annotated[
@@ -21261,6 +21979,50 @@ class SandboxLifecycle(BaseModel):
     ] = None
 
 
+class SandboxNetwork(BaseModel):
+    firewall: Annotated[
+        SandboxFirewallConfig | None,
+        Field(
+            description="Restricts the sandbox's outbound traffic to the platform proxy. Enforced on the host, so processes that ignore the proxy settings cannot bypass it. Omitted from responses when the sandbox has only rulesets this API does not support."
+        ),
+    ] = None
+    proxy: Annotated[
+        SandboxProxyConfig | None,
+        Field(
+            description="Proxy configuration for routing sandbox HTTP traffic through the platform proxy with MITM inspection and per-destination header/body injection",
+            examples=[
+                {
+                    "allowed_domains": [
+                        "api.openai.com",
+                        "pypi.org",
+                        "files.pythonhosted.org",
+                        "registry.npmjs.org",
+                    ],
+                    "routing": [
+                        {
+                            "destinations": ["api.openai.com"],
+                            "headers": {
+                                "Authorization": "Bearer {{SECRET:openai-key}}"
+                            },
+                            "body": {"user": "baseten-api-review-0916"},
+                            "secrets": {
+                                "openai-key": "sk-proj-demo-not-a-valid-api-key"
+                            },
+                        }
+                    ],
+                }
+            ],
+        ),
+    ] = None
+    subnet: Annotated[
+        str | None,
+        Field(
+            description="Subnet name for the sandbox. Always default; creation refuses any value.",
+            examples=["default"],
+        ),
+    ] = None
+
+
 class SandboxConfiguration(BaseModel):
     lifecycle: Annotated[
         SandboxLifecycle | None,
@@ -21345,6 +22107,36 @@ class SandboxConfiguration(BaseModel):
         Field(
             description="Set of ports for a resource",
             examples=[[{"name": "http", "protocol": "HTTP", "target": 3000}]],
+        ),
+    ] = None
+    network: Annotated[
+        SandboxNetwork | None,
+        Field(
+            description="Network configuration for a sandbox including firewall rulesets, domain filtering, and proxy settings",
+            examples=[
+                {
+                    "proxy": {
+                        "allowed_domains": [
+                            "api.openai.com",
+                            "pypi.org",
+                            "files.pythonhosted.org",
+                            "registry.npmjs.org",
+                        ],
+                        "routing": [
+                            {
+                                "destinations": ["api.openai.com"],
+                                "headers": {
+                                    "Authorization": "Bearer {{SECRET:openai-key}}"
+                                },
+                                "body": {"user": "baseten-api-review-0916"},
+                                "secrets": {
+                                    "openai-key": "sk-proj-demo-not-a-valid-api-key"
+                                },
+                            }
+                        ],
+                    }
+                }
+            ],
         ),
     ] = None
     external_id: Annotated[
@@ -21465,6 +22257,36 @@ class CreateSandboxRequest(BaseModel):
         Field(
             description="Set of ports for a resource",
             examples=[[{"name": "http", "protocol": "HTTP", "target": 3000}]],
+        ),
+    ] = None
+    network: Annotated[
+        SandboxNetwork | None,
+        Field(
+            description="Network configuration for a sandbox including firewall rulesets, domain filtering, and proxy settings. Creating a sandbox with a non-empty network requires the sandbox network feature for the team; without it, creation returns 403 with details.error_code FEATURE_NOT_ENABLED.",
+            examples=[
+                {
+                    "proxy": {
+                        "allowed_domains": [
+                            "api.openai.com",
+                            "pypi.org",
+                            "files.pythonhosted.org",
+                            "registry.npmjs.org",
+                        ],
+                        "routing": [
+                            {
+                                "destinations": ["api.openai.com"],
+                                "headers": {
+                                    "Authorization": "Bearer {{SECRET:openai-key}}"
+                                },
+                                "body": {"user": "baseten-api-review-0916"},
+                                "secrets": {
+                                    "openai-key": "sk-proj-demo-not-a-valid-api-key"
+                                },
+                            }
+                        ],
+                    }
+                }
+            ],
         ),
     ] = None
     external_id: Annotated[
@@ -21757,6 +22579,10 @@ class AuditLogEntry(BaseModel):
             "USER_TEAM_ROLE_UPDATED",
             "USER_REMOVED_FROM_TEAM",
             "USER_REMOVED",
+            "INVITED_USER_ROLE_UPDATED",
+            "INVITED_USER_TEAM_ROLE_UPDATED",
+            "INVITED_USER_REMOVED_FROM_TEAM",
+            "INVITED_USER_REMOVED",
             "TEAM_CREATED",
             "TEAM_UPDATED",
             "TEAM_DELETED",
@@ -21797,12 +22623,15 @@ class AuditLogEntry(BaseModel):
             "TRUST_RULE_UPDATED",
             "TRUST_RULE_DELETED",
             "ORGANIZATION_API_KEY_SETTINGS_UPDATED",
+            "ORGANIZATION_IP_ALLOWLIST_UPDATED",
+            "TEAM_IP_ALLOWLIST_UPDATED",
             "CUSTOM_ROLE_CREATED",
             "CUSTOM_ROLE_UPDATED",
             "CUSTOM_ROLE_DELETED",
             "ROLE_ASSIGNMENT_CREATED",
             "ROLE_ASSIGNMENT_DELETED",
             "ORGANIZATION_ACCESS_SETTINGS_UPDATED",
+            "ORGANIZATION_DEFAULT_ROLES_UPDATED",
         ]
         | str,
         Field(
@@ -21838,6 +22667,8 @@ class AuditLogEntry(BaseModel):
             | AuditLogEventApiKeyDeleted
             | AuditLogEventApiKeyLifetimeLimitsUpdated
             | AuditLogEventOrganizationApiKeySettingsUpdated
+            | AuditLogEventOrganizationIpAllowlistUpdated
+            | AuditLogEventTeamIpAllowlistUpdated
             | AuditLogEventGatewayEndpointCreated
             | AuditLogEventGatewayEndpointUpdated
             | AuditLogEventGatewayEndpointDeleted
@@ -21859,6 +22690,10 @@ class AuditLogEntry(BaseModel):
             | AuditLogEventUserTeamRoleUpdated
             | AuditLogEventUserRemovedFromTeam
             | AuditLogEventUserRemoved
+            | AuditLogEventInvitedUserRoleUpdated
+            | AuditLogEventInvitedUserTeamRoleUpdated
+            | AuditLogEventInvitedUserRemovedFromTeam
+            | AuditLogEventInvitedUserRemoved
             | AuditLogEventTeamCreated
             | AuditLogEventTeamUpdated
             | AuditLogEventTeamDeleted
@@ -21903,7 +22738,8 @@ class AuditLogEntry(BaseModel):
             | AuditLogEventCustomRoleDeleted
             | AuditLogEventRoleAssignmentCreated
             | AuditLogEventRoleAssignmentDeleted
-            | AuditLogEventOrganizationAccessSettingsUpdated,
+            | AuditLogEventOrganizationAccessSettingsUpdated
+            | AuditLogEventOrganizationDefaultRolesUpdated,
             Field(
                 description="Structured details of the action, discriminated by `event_type`.",
                 discriminator="event_type",
@@ -21980,6 +22816,7 @@ class CreateTrainingJob(BaseModel):
                     "accelerator": {"accelerator": "H100", "count": 2},
                     "availability_model": "spot",
                     "cpu_count": 1,
+                    "fabric": None,
                     "memory": "2Gi",
                     "node_count": 1,
                 }
@@ -22006,6 +22843,7 @@ class CreateTrainingJob(BaseModel):
                     },
                     "load_checkpoint_config": None,
                     "oidc": {"enabled": False},
+                    "runtime_secrets": None,
                     "start_commands": ["python main.py"],
                 }
             ],
