@@ -40,6 +40,7 @@ from ._models import (
     GetFilesystemSearchParams,
     GetFilesystemTreeParams,
     GetNetworkProcessPortsResponse,
+    GetProcessLogsRawParams,
     GetProcessResponse,
     GetProcessWaitParams,
     GetWatchFilesystemParams,
@@ -608,6 +609,27 @@ class ApiClient:
                     500: "ErrorResponse",
                 },
             ),
+        )
+
+    def get_process_logs_raw(
+        self, *, identifier: str, params: GetProcessLogsRawParams | None = None
+    ) -> httpx.Response:
+        """Read a range of process output. Returns the response unread. The caller must close the response."""
+        return self._do_raw(
+            _ApiRequest(
+                method="GET",
+                path_fmt="/process/{}/logs/raw",
+                path_args=[identifier],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes={
+                    400: "ErrorResponse",
+                    404: "ErrorResponse",
+                    416: "ErrorResponse",
+                },
+                accept="application/octet-stream",
+            )
         )
 
     def get_process_logs_stream(
@@ -1684,6 +1706,27 @@ class AsyncApiClient:
                     500: "ErrorResponse",
                 },
             ),
+        )
+
+    async def get_process_logs_raw(
+        self, *, identifier: str, params: GetProcessLogsRawParams | None = None
+    ) -> httpx.Response:
+        """Read a range of process output. Returns the response unread. The caller must close the response."""
+        return await self._do_raw(
+            _ApiRequest(
+                method="GET",
+                path_fmt="/process/{}/logs/raw",
+                path_args=[identifier],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes={
+                    400: "ErrorResponse",
+                    404: "ErrorResponse",
+                    416: "ErrorResponse",
+                },
+                accept="application/octet-stream",
+            )
         )
 
     async def get_process_logs_stream(
