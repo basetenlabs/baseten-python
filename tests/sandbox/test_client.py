@@ -21,6 +21,10 @@ from baseten.sandbox import (
     SandboxFileSystemOptions,
     SandboxInfo,
     SandboxLifecycle,
+    SandboxNetwork,
+    SandboxNetworkFirewall,
+    SandboxNetworkProxy,
+    SandboxNetworkProxyRoutingRule,
     SandboxPort,
     SandboxVolumeMount,
 )
@@ -163,6 +167,7 @@ class TestSandboxClient:
             ports=[SandboxPort(target=80)],
             filesystem=SandboxFileSystemOptions(max_memory_usage="80%"),
             volumes=[SandboxVolumeMount(name="data", mount_path="/data")],
+            network=SandboxNetwork(firewall=SandboxNetworkFirewall(rulesets=["proxy"])),
         )
         assert _body(api.requests[0]) == {
             "name": "sbx",
@@ -182,6 +187,7 @@ class TestSandboxClient:
             "ports": [{"target": 80}],
             "filesystem": {"max_memory_usage": "80%"},
             "volumes": [{"name": "data", "mount_path": "/data", "read_only": False}],
+            "network": {"firewall": {"rulesets": ["proxy"]}},
         }
 
     def test_maps_mounted_volumes(self) -> None:
@@ -205,6 +211,102 @@ class TestSandboxClient:
         assert result.info.volumes == [
             SandboxVolumeMount(name="data", mount_path="/data", read_only=True)
         ]
+
+    def test_creates_with_network(self) -> None:
+        api = _Api()
+        # The server never returns a route's secrets.
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances",
+            _record(
+                network={
+                    "firewall": {"rulesets": ["proxy"]},
+                    "proxy": {
+                        "allowed_domains": ["api.example.com"],
+                        "bypass": ["registry.npmjs.org"],
+                        "routing": [
+                            {
+                                "destinations": ["api.example.com"],
+                                "headers": {"Authorization": "Bearer {{SECRET:key}}"},
+                            }
+                        ],
+                    },
+                }
+            ),
+            status=201,
+        )
+        result = api.client().create(
+            network=SandboxNetwork(
+                firewall=SandboxNetworkFirewall(rulesets=["proxy"]),
+                proxy=SandboxNetworkProxy(
+                    allowed_domains=["api.example.com"],
+                    bypass=["registry.npmjs.org"],
+                    routing=[
+                        SandboxNetworkProxyRoutingRule(
+                            destinations=["api.example.com"],
+                            headers={"Authorization": "Bearer {{SECRET:key}}"},
+                            secrets={"key": "secret-value"},
+                        )
+                    ],
+                ),
+            )
+        )
+        assert _body(api.requests[0]) == {
+            "network": {
+                "firewall": {"rulesets": ["proxy"]},
+                "proxy": {
+                    "allowed_domains": ["api.example.com"],
+                    "bypass": ["registry.npmjs.org"],
+                    "routing": [
+                        {
+                            "destinations": ["api.example.com"],
+                            "headers": {"Authorization": "Bearer {{SECRET:key}}"},
+                            "secrets": {"key": "secret-value"},
+                        }
+                    ],
+                },
+            }
+        }
+        assert result.info.network == SandboxNetwork(
+            firewall=SandboxNetworkFirewall(rulesets=["proxy"]),
+            proxy=SandboxNetworkProxy(
+                allowed_domains=["api.example.com"],
+                bypass=["registry.npmjs.org"],
+                routing=[
+                    SandboxNetworkProxyRoutingRule(
+                        destinations=["api.example.com"],
+                        headers={"Authorization": "Bearer {{SECRET:key}}"},
+                    )
+                ],
+            ),
+        )
+
+    def test_fails_create_with_network_when_feature_off(self) -> None:
+        api = _Api()
+        # As the control plane answers a network the team's features lack.
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances",
+            {
+                "code": "FORBIDDEN",
+                "message": "Sandbox network settings are not enabled for this team."
+                " Remove the network field to create the sandbox.",
+                "details": {
+                    "error_code": "FEATURE_NOT_ENABLED",
+                    "feature": "baseten-sandbox-network",
+                    "retryable": False,
+                },
+            },
+            status=403,
+        )
+        with pytest.raises(SandboxAPIError) as info:
+            api.client().create(
+                network=SandboxNetwork(
+                    firewall=SandboxNetworkFirewall(rulesets=["proxy"])
+                )
+            )
+        assert info.value.status == 403
+        assert info.value.details["error_code"] == "FEATURE_NOT_ENABLED"
 
     def test_sends_team_id_on_every_call_when_set(self) -> None:
         api = _Api()
@@ -541,6 +643,7 @@ def _info() -> SandboxInfo:
         ports=[],
         filesystem=None,
         volumes=[],
+        network=None,
         created_at=datetime(2026, 10, 6, tzinfo=UTC),
         updated_at=None,
         created_by=None,

@@ -47,6 +47,10 @@ from baseten.sandbox import (
     SandboxFileSystemSubdirectoryInfo,
     SandboxInfo,
     SandboxLifecycle,
+    SandboxNetwork,
+    SandboxNetworkFirewall,
+    SandboxNetworkProxy,
+    SandboxNetworkProxyRoutingRule,
     SandboxPort,
     SandboxPreviewInfo,
     SandboxPreviews,
@@ -187,6 +191,23 @@ _PARITY = {
     "SandboxPort": _Parity(
         ours=_dataclass_fields(SandboxPort),
         generated=baseten.client.managementapi.SandboxPort,
+    ),
+    "SandboxNetwork": _Parity(
+        ours=_dataclass_fields(SandboxNetwork),
+        generated=baseten.client.managementapi.SandboxNetwork,
+        generated_only={"subnet": "always default; creation refuses any value"},
+    ),
+    "SandboxNetworkFirewall": _Parity(
+        ours=_dataclass_fields(SandboxNetworkFirewall),
+        generated=baseten.client.managementapi.SandboxFirewallConfig,
+    ),
+    "SandboxNetworkProxy": _Parity(
+        ours=_dataclass_fields(SandboxNetworkProxy),
+        generated=baseten.client.managementapi.SandboxProxyConfig,
+    ),
+    "SandboxNetworkProxyRoutingRule": _Parity(
+        ours=_dataclass_fields(SandboxNetworkProxyRoutingRule),
+        generated=baseten.client.managementapi.SandboxProxyTarget,
     ),
     "SandboxClient.create": _Parity(
         ours=_kwargs(SandboxClient.create),

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal, TypeAlias
 
@@ -40,6 +40,15 @@ SandboxPortProtocol: TypeAlias = Literal["HTTP", "TCP", "UDP", "TLS"] | str
 """Protocol of a sandbox port.
 
 Other values may be added, so do not treat this list as exhaustive.
+"""
+
+SandboxNetworkFirewallRuleset: TypeAlias = Literal["default", "proxy"] | str
+"""Firewall ruleset applied to a sandbox's outbound traffic.
+
+``default`` applies no restriction. ``proxy`` allows outbound traffic only to
+the platform proxy, plus DNS and the platform's own traffic, and requires
+proxy settings. Other values may be added, so do not treat this list as
+exhaustive.
 """
 
 
@@ -176,6 +185,101 @@ class SandboxVolumeMount:
 
 
 @dataclass(kw_only=True)
+class SandboxNetworkFirewall:
+    """Firewall on a sandbox's outbound traffic, enforced on the host.
+
+    Processes that ignore the proxy settings cannot bypass it.
+    """
+
+    rulesets: Sequence[SandboxNetworkFirewallRuleset] | None = None
+    """Rulesets to apply, at least one when set."""
+
+
+@dataclass(kw_only=True)
+class SandboxNetworkProxyRoutingRule:
+    """Headers and body fields the proxy injects into requests to some destinations.
+
+    Header and body values may reference this rule's secrets as
+    ``{{SECRET:name}}``.
+    """
+
+    destinations: Sequence[str]
+    """Destination domains the rule applies to. ``["*"]`` matches all."""
+
+    headers: Mapping[str, str] | None = None
+    """Headers to inject, by name."""
+
+    body: Mapping[str, str] | None = None
+    """Body fields to inject, by name."""
+
+    secrets: Mapping[str, str] | None = field(default=None, repr=False)
+    """Secret values, by name, for headers and body to reference.
+
+    Write-only: the API never returns them, so they are ``None`` in a
+    :class:`SandboxInfo`.
+    """
+
+
+@dataclass(kw_only=True)
+class SandboxNetworkProxy:
+    """Routing of a sandbox's HTTP traffic through the platform proxy."""
+
+    allowed_domains: Sequence[str] | None = None
+    """Only these domains are reachable.
+
+    Supports wildcards such as ``*.example.com``.
+    """
+
+    forbidden_domains: Sequence[str] | None = None
+    """Every domain but these is reachable.
+
+    Supports wildcards. Cannot be combined with *allowed_domains*.
+    """
+
+    bypass: Sequence[str] | None = None
+    """Domains reached directly rather than through the proxy.
+
+    Supports wildcards. Localhost, private ranges, ``.local`` and
+    ``.internal`` always bypass it.
+    """
+
+    routing: Sequence[SandboxNetworkProxyRoutingRule] | None = None
+    """Headers and body fields injected per destination."""
+
+
+@dataclass(kw_only=True)
+class SandboxNetwork:
+    """Network configuration of a sandbox, fixed at creation.
+
+    Creating a sandbox with a network requires the sandbox network feature
+    for the team; without it, creation raises :class:`SandboxAPIError` with
+    status 403.
+
+    To let a sandbox reach only one API, with a key it never sees::
+
+        client.create(
+            network=SandboxNetwork(
+                firewall=SandboxNetworkFirewall(rulesets=["proxy"]),
+                proxy=SandboxNetworkProxy(
+                    allowed_domains=["api.example.com"],
+                    routing=[
+                        SandboxNetworkProxyRoutingRule(
+                            destinations=["api.example.com"],
+                            headers={"Authorization": "Bearer {{SECRET:key}}"},
+                            secrets={"key": "my-api-key"},
+                        )
+                    ],
+                ),
+            )
+        )
+    """
+
+    firewall: SandboxNetworkFirewall | None = None
+
+    proxy: SandboxNetworkProxy | None = None
+
+
+@dataclass(kw_only=True)
 class SandboxInfo:
     """A sandbox as last reported by the control plane."""
 
@@ -218,6 +322,9 @@ class SandboxInfo:
 
     volumes: list[SandboxVolumeMount]
     """Persistent volumes mounted in the sandbox."""
+
+    network: SandboxNetwork | None
+    """Network configuration, without the routing rules' secrets."""
 
     created_at: datetime
 
@@ -263,6 +370,7 @@ def sandbox_info_from_api(sandbox: baseten.client.managementapi.Sandbox) -> Sand
             )
             for volume in sandbox.volumes or []
         ],
+        network=None if sandbox.network is None else _network_from_api(sandbox.network),
         created_at=sandbox.created_at,
         updated_at=sandbox.updated_at,
         created_by=sandbox.created_by,
@@ -347,6 +455,24 @@ def volumes_to_api(
     ]
 
 
+def network_to_api(
+    network: SandboxNetwork,
+) -> baseten.client.managementapi.SandboxNetwork:
+    """Convert a network configuration to the control plane's form."""
+    firewall = network.firewall
+    proxy = network.proxy
+    return baseten.client.managementapi.SandboxNetwork(
+        **set_fields(
+            firewall=None
+            if firewall is None
+            else baseten.client.managementapi.SandboxFirewallConfig(
+                **set_fields(rulesets=_optional_list(firewall.rulesets))
+            ),
+            proxy=None if proxy is None else _proxy_to_api(proxy),
+        )
+    )
+
+
 def set_fields(**fields: Any) -> dict[str, Any]:
     """Return the fields that are not ``None``.
 
@@ -381,6 +507,69 @@ def _policy_to_api(
             return baseten.client.managementapi.SandboxDateExpirationPolicy(
                 type="DATE", action=action, value=policy.at
             )
+
+
+def _proxy_to_api(
+    proxy: SandboxNetworkProxy,
+) -> baseten.client.managementapi.SandboxProxyConfig:
+    return baseten.client.managementapi.SandboxProxyConfig(
+        **set_fields(
+            allowed_domains=_optional_list(proxy.allowed_domains),
+            forbidden_domains=_optional_list(proxy.forbidden_domains),
+            bypass=_optional_list(proxy.bypass),
+            routing=None
+            if proxy.routing is None
+            else [
+                baseten.client.managementapi.SandboxProxyTarget(
+                    **set_fields(
+                        destinations=list(rule.destinations),
+                        headers=_optional_dict(rule.headers),
+                        body=_optional_dict(rule.body),
+                        secrets=_optional_dict(rule.secrets),
+                    )
+                )
+                for rule in proxy.routing
+            ],
+        )
+    )
+
+
+def _network_from_api(
+    network: baseten.client.managementapi.SandboxNetwork,
+) -> SandboxNetwork:
+    firewall = network.firewall
+    proxy = network.proxy
+    return SandboxNetwork(
+        firewall=None
+        if firewall is None
+        else SandboxNetworkFirewall(rulesets=_optional_list(firewall.rulesets)),
+        proxy=None
+        if proxy is None
+        else SandboxNetworkProxy(
+            allowed_domains=_optional_list(proxy.allowed_domains),
+            forbidden_domains=_optional_list(proxy.forbidden_domains),
+            bypass=_optional_list(proxy.bypass),
+            routing=None
+            if proxy.routing is None
+            else [
+                SandboxNetworkProxyRoutingRule(
+                    destinations=list(rule.destinations or []),
+                    headers=_optional_dict(rule.headers),
+                    body=_optional_dict(rule.body),
+                    secrets=_optional_dict(rule.secrets),
+                )
+                for rule in proxy.routing
+            ],
+        ),
+    )
+
+
+def _optional_list(values: Sequence[str] | None) -> list[str] | None:
+    return None if values is None else list(values)
+
+
+def _optional_dict(values: Mapping[str, str] | None) -> dict[str, str] | None:
+    return None if values is None else dict(values)
 
 
 def _lifecycle_from_api(

@@ -14497,6 +14497,48 @@ class ListDrivesResponse(BaseModel):
     pagination: SandboxApiPagination
 
 
+class SandboxFirewallConfig(BaseModel):
+    rulesets: Annotated[
+        list[Literal["default", "proxy"] | str] | None,
+        Field(
+            description="Rulesets to apply. default applies no restriction; proxy allows outbound traffic only to the platform proxy (plus DNS and the platform's own traffic) and requires proxy settings.",
+            examples=[["proxy"]],
+            min_length=1,
+        ),
+    ] = None
+
+
+class SandboxProxyTarget(BaseModel):
+    body: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Body fields to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.",
+            examples=[{"user": "baseten-api-review-0916"}],
+        ),
+    ] = None
+    destinations: Annotated[
+        list[str] | None,
+        Field(
+            description='Destination domains this rule applies to. Use ["*"] for a global rule that matches all destinations.',
+            examples=[["api.openai.com"]],
+        ),
+    ] = None
+    headers: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Headers to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.",
+            examples=[{"Authorization": "Bearer {{SECRET:openai-key}}"}],
+        ),
+    ] = None
+    secrets: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Named secret values for this routing rule, referenced in headers/body via {{SECRET:name}}. Stored encrypted at rest. Write-only: never returned in API responses.",
+            examples=[{"openai-key": "sk-proj-demo-not-a-valid-api-key"}],
+        ),
+    ] = None
+
+
 class LoadCheckpointConfig(BaseModel):
     enabled: Annotated[
         bool,
@@ -20401,6 +20443,53 @@ class ListSandboxLibraryImagesResponse(BaseModel):
     items: Annotated[list[SandboxLibraryImage], Field(description="Built-in images.")]
 
 
+class SandboxProxyConfig(BaseModel):
+    allowed_domains: Annotated[
+        list[str] | None,
+        Field(
+            description="List of allowed external domains (allowlist). When set, only these domains are reachable. Supports wildcards (e.g. *.storage.example.com).",
+            examples=[
+                [
+                    "api.openai.com",
+                    "pypi.org",
+                    "files.pythonhosted.org",
+                    "registry.npmjs.org",
+                ]
+            ],
+        ),
+    ] = None
+    bypass: Annotated[
+        list[str] | None,
+        Field(
+            description="Domains that bypass the proxy entirely via the NO_PROXY directive. Traffic to these destinations goes direct, not through the CONNECT tunnel. Supports wildcards. Note that localhost, private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), 169.254.169.254, .local and .internal are always bypassed by default.",
+            examples=[["registry.npmjs.org"]],
+        ),
+    ] = None
+    forbidden_domains: Annotated[
+        list[str] | None,
+        Field(
+            description="List of forbidden external domains (denylist). When set, all domains except these are reachable. Supports wildcards (e.g. *.malware.com). Cannot be combined with allowed_domains.",
+            examples=[["facebook.com", "*.facebook.com"]],
+        ),
+    ] = None
+    routing: Annotated[
+        list[SandboxProxyTarget] | None,
+        Field(
+            description='Per-destination routing rules with header/body injection and secrets. Use destinations ["*"] for global rules that apply to all destinations.',
+            examples=[
+                [
+                    {
+                        "destinations": ["api.openai.com"],
+                        "headers": {"Authorization": "Bearer {{SECRET:openai-key}}"},
+                        "body": {"user": "baseten-api-review-0916"},
+                        "secrets": {"openai-key": "sk-proj-demo-not-a-valid-api-key"},
+                    }
+                ]
+            ],
+        ),
+    ] = None
+
+
 class DeploymentArchivePayload(BaseModel):
     config: Annotated[
         dict[str, Any],
@@ -21261,232 +21350,6 @@ class SandboxLifecycle(BaseModel):
     ] = None
 
 
-class SandboxConfiguration(BaseModel):
-    lifecycle: Annotated[
-        SandboxLifecycle | None,
-        Field(
-            description="Lifecycle configuration controlling automatic sandbox deletion based on idle time, max age, or specific dates",
-            examples=[
-                {
-                    "expiration_policies": [
-                        {"action": "DELETE", "type": "TTL_IDLE", "value": "24h"},
-                        {"action": "DELETE", "type": "TTL_MAX_AGE", "value": "7d"},
-                        {
-                            "action": "DELETE",
-                            "type": "DATE",
-                            "value": "2026-09-23T21:26:58Z",
-                        },
-                    ],
-                    "terminated_retention": "24h",
-                }
-            ],
-        ),
-    ] = None
-    region: Annotated[
-        str | None,
-        Field(
-            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
-            examples=["us-pdx-1"],
-        ),
-    ] = None
-    envs: Annotated[
-        list[SandboxEnv] | None,
-        Field(
-            description="Environment variables injected into the sandbox.",
-            examples=[
-                [
-                    {"name": "NODE_ENV", "secret": False, "value": "production"},
-                    {"name": "PORT", "secret": False, "value": "3000"},
-                ]
-            ],
-        ),
-    ] = None
-    image: Annotated[
-        str | None,
-        Field(
-            description="Image reference including its tag. Built-in image references are returned in the canonical baseten/ namespace. Use baseten/base-image:latest to get started with the built-in sandbox execution API. This image is available directly without building, pushing, or listing images through GET /v1/sandboxes/images.",
-            examples=["baseten/base-image:latest"],
-        ),
-    ] = None
-    memory: Annotated[
-        int | None,
-        Field(
-            description="Memory allocation in megabytes. Must be between 1024 and 262144. When cpu is not set at creation, memory also determines the CPU allocation (by default 2048 MB = 1 vCPU, 4096 MB = 2, 8192 MB = 4, 16384 MB = 6, 32768 MB = 8, 65536 MB = 16, 131072 MB or more = 32).",
-            examples=[4096],
-            ge=512,
-            le=262144,
-        ),
-    ] = None
-    cpu: Annotated[
-        int | None,
-        Field(
-            description="Number of vCPUs the sandbox runs with. Always returned, including for sandboxes created without cpu, whose CPU allocation was derived from memory. Set at creation only.",
-            examples=[2],
-            ge=1,
-            le=32,
-        ),
-    ] = None
-    filesystem: Annotated[
-        SandboxFilesystem | None,
-        Field(
-            description="Filesystem configuration. Set at creation only.",
-            examples=[{"max_memory_usage": "80%"}],
-        ),
-    ] = None
-    volumes: Annotated[
-        list[SandboxVolumeAttachment] | None,
-        Field(
-            description="Volumes mounted in the sandbox. Set at creation only.",
-            max_length=1,
-        ),
-    ] = None
-    ports: Annotated[
-        list[SandboxPort] | None,
-        Field(
-            description="Set of ports for a resource",
-            examples=[[{"name": "http", "protocol": "HTTP", "target": 3000}]],
-        ),
-    ] = None
-    external_id: Annotated[
-        str | None,
-        Field(
-            description="Caller-owned identifier for external lookups. Max 64 chars, alphanumeric + dash.",
-            examples=["api-review-20260916-001"],
-            max_length=64,
-            pattern="^[A-Za-z0-9-]+$",
-        ),
-    ] = None
-    labels: Annotated[
-        dict[str, str] | None,
-        Field(
-            description="Key-value pairs for organizing and filtering resources. Labels can be used to categorize resources by environment, project, team, or any custom taxonomy.",
-            examples=[
-                {"env": "development", "project": "api-review", "team": "engineering"}
-            ],
-        ),
-    ] = None
-
-
-class CreateSandboxRequest(BaseModel):
-    create_if_not_exists: Annotated[
-        bool | None,
-        Field(
-            description="When true, return the existing live sandbox with this name or recreate it if it is failed, terminated, or being deleted. The server handles concurrent creation and deletion races with a bounded wait; persistent contention returns a conflict. Requires name. Existing configuration is preserved. Defaults to false when omitted."
-        ),
-    ] = None
-    name: Annotated[
-        str | None,
-        Field(
-            description="Optional unique sandbox name. Generated by the server when omitted; immutable after creation.",
-            examples=["baseten-api-review-0916"],
-            min_length=1,
-        ),
-    ] = None
-    lifecycle: Annotated[
-        SandboxLifecycle | None,
-        Field(
-            description="Lifecycle configuration controlling automatic sandbox deletion based on idle time, max age, or specific dates",
-            examples=[
-                {
-                    "expiration_policies": [
-                        {"action": "DELETE", "type": "TTL_IDLE", "value": "24h"},
-                        {"action": "DELETE", "type": "TTL_MAX_AGE", "value": "7d"},
-                        {
-                            "action": "DELETE",
-                            "type": "DATE",
-                            "value": "2026-09-23T21:26:58Z",
-                        },
-                    ],
-                    "terminated_retention": "24h",
-                }
-            ],
-        ),
-    ] = None
-    region: Annotated[
-        str | None,
-        Field(
-            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
-            examples=["us-pdx-1"],
-        ),
-    ] = None
-    envs: Annotated[
-        list[SandboxEnv] | None,
-        Field(
-            description="Environment variables injected into the sandbox.",
-            examples=[
-                [
-                    {"name": "NODE_ENV", "secret": False, "value": "production"},
-                    {"name": "PORT", "secret": False, "value": "3000"},
-                ]
-            ],
-        ),
-    ] = None
-    image: Annotated[
-        str,
-        Field(
-            description="Image reference including its tag. Defaults to baseten/base-image:latest, the built-in sandbox execution API. This image is available directly without building, pushing, or listing images through GET /v1/sandboxes/images.",
-            examples=["baseten/base-image:latest"],
-        ),
-    ] = "baseten/base-image:latest"
-    memory: Annotated[
-        int | None,
-        Field(
-            description="Memory allocation in megabytes. Must be between 1024 and 262144. Defaults to 4096, or to 8192 MB per vCPU (a 1:8 ratio) when only cpu is set, capped at the account's memory quota. When cpu is omitted, memory also determines the CPU allocation (by default 2048 MB = 1 vCPU, 4096 MB = 2, 8192 MB = 4, 16384 MB = 6, 32768 MB = 8, 65536 MB = 16, 131072 MB or more = 32).",
-            examples=[4096],
-            ge=512,
-            le=262144,
-        ),
-    ] = None
-    cpu: Annotated[
-        int | None,
-        Field(
-            description="Optional number of vCPUs, a whole number between 1 and 32. When omitted, the CPU allocation is derived from memory. When set, memory must be between 1024 and 8192 megabytes per vCPU (a ratio from 1:1 to 1:8), and cpu must not exceed the account's per-sandbox cpu quota. A value equal to the allocation memory alone would give is always accepted. When memory is omitted, it defaults to 8192 MB per vCPU, capped at the account's memory quota. Immutable after creation.",
-            examples=[2],
-            ge=1,
-            le=32,
-        ),
-    ] = None
-    filesystem: Annotated[
-        SandboxFilesystem | None,
-        Field(
-            description="Filesystem configuration. Set at creation only.",
-            examples=[{"max_memory_usage": "80%"}],
-        ),
-    ] = None
-    volumes: Annotated[
-        list[SandboxVolumeAttachment] | None,
-        Field(
-            description="Volumes mounted in the sandbox. Set at creation only.",
-            max_length=1,
-        ),
-    ] = None
-    ports: Annotated[
-        list[SandboxPort] | None,
-        Field(
-            description="Set of ports for a resource",
-            examples=[[{"name": "http", "protocol": "HTTP", "target": 3000}]],
-        ),
-    ] = None
-    external_id: Annotated[
-        str | None,
-        Field(
-            description="Caller-owned identifier for external lookups. Max 64 chars, alphanumeric + dash.",
-            examples=["api-review-20260916-001"],
-            max_length=64,
-            pattern="^[A-Za-z0-9-]+$",
-        ),
-    ] = None
-    labels: Annotated[
-        dict[str, str] | None,
-        Field(
-            description="Key-value pairs for organizing and filtering resources. Labels can be used to categorize resources by environment, project, team, or any custom taxonomy.",
-            examples=[
-                {"env": "development", "project": "api-review", "team": "engineering"}
-            ],
-        ),
-    ] = None
-
-
 class UpdateSandboxRequest(BaseModel):
     lifecycle: Annotated[
         SandboxLifecycle | None,
@@ -21545,157 +21408,49 @@ class UpdateSandboxRequest(BaseModel):
     ] = None
 
 
-class Sandbox(SandboxConfiguration):
-    name: Annotated[
-        str,
+class SandboxNetwork(BaseModel):
+    firewall: Annotated[
+        SandboxFirewallConfig | None,
         Field(
-            description="Immutable sandbox name, provided by the client or generated by the server, used in sandbox_name path parameters.",
-            examples=["baseten-api-review-0916"],
-        ),
-    ]
-    url: Annotated[
-        AnyUrl,
-        Field(
-            description='Base URL of this sandbox\'s execution API, always present on successful creation. The URL is assigned before deployment completes; inspect status for readiness. Use this exact returned URL; do not reconstruct its hostname. Authenticate requests with your authentication token using Authorization: Bearer <token>. Do not send the Baseten API key directly. No additional routing headers are required. Fetch GET {url}/swagger/doc.json with that header for the API reference served by this sandbox. For example, POST {url}/process with Content-Type: application/json and {"command":"echo hello","waitForCompletion":true} executes a command and waits for its result. Execution API fields use camelCase, independently of this API\'s snake_case fields.',
-            examples=["https://sbx-baseten-api-review-0916-esb1qo.us-pdx-1.b10.run"],
-        ),
-    ]
-    status: Annotated[
-        Literal[
-            "DEPLOYING",
-            "DEPLOYED",
-            "FAILED",
-            "DEACTIVATING",
-            "DEACTIVATED",
-            "DELETING",
-            "TERMINATED",
-            "ARCHIVING",
-            "ARCHIVED",
-            "UNARCHIVING",
-            "BUILDING",
-            "UPLOADING",
-        ]
-        | str,
-        Field(description="Sandbox deployment status.", examples=["DEPLOYED"]),
-    ]
-    created_at: Annotated[
-        AwareDatetime,
-        Field(
-            description="Time the sandbox was created.",
-            examples=["2026-09-16T21:26:58.545765901Z"],
-        ),
-    ]
-    updated_at: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="Time the sandbox was last updated.",
-            examples=["2026-09-16T21:31:13Z"],
+            description="Restricts the sandbox's outbound traffic to the platform proxy. Enforced on the host, so processes that ignore the proxy settings cannot bypass it."
         ),
     ] = None
-    created_by: Annotated[
-        str | None,
+    proxy: Annotated[
+        SandboxProxyConfig | None,
         Field(
-            description="User or service account that created the sandbox.",
-            examples=["sandbox-automation"],
-        ),
-    ] = None
-    updated_by: Annotated[
-        str | None,
-        Field(
-            description="User or service account that last updated the sandbox.",
-            examples=["sandbox-automation"],
-        ),
-    ] = None
-    last_used_at: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="Time the sandbox was last used.",
-            examples=["2026-09-16T21:31:13Z"],
-        ),
-    ] = None
-    expires_in: Annotated[
-        int | None,
-        Field(
-            description="Seconds remaining before automatic deletion, when expiration is configured.",
-            examples=[86400],
-            ge=0,
-        ),
-    ] = None
-
-
-class ListSandboxesResponse(BaseModel):
-    items: Annotated[
-        list[Sandbox],
-        Field(
-            description="Resources on this page.",
-            examples=[
-                [
-                    {
-                        "lifecycle": {
-                            "expiration_policies": [
-                                {
-                                    "action": "DELETE",
-                                    "type": "TTL_IDLE",
-                                    "value": "24h",
-                                },
-                                {
-                                    "action": "DELETE",
-                                    "type": "TTL_MAX_AGE",
-                                    "value": "7d",
-                                },
-                                {
-                                    "action": "DELETE",
-                                    "type": "DATE",
-                                    "value": "2026-09-23T21:26:58Z",
-                                },
-                            ],
-                            "terminated_retention": "24h",
-                        },
-                        "region": "us-pdx-1",
-                        "envs": [
-                            {
-                                "name": "NODE_ENV",
-                                "secret": False,
-                                "value": "production",
-                            },
-                            {"name": "PORT", "secret": False, "value": "3000"},
-                        ],
-                        "image": "baseten/base-image:latest",
-                        "memory": 4096,
-                        "cpu": 2,
-                        "ports": [{"name": "http", "protocol": "HTTP", "target": 3000}],
-                        "external_id": "api-review-20260916-001",
-                        "labels": {
-                            "env": "development",
-                            "project": "api-review",
-                            "team": "engineering",
-                        },
-                        "name": "baseten-api-review-0916",
-                        "url": "https://sbx-baseten-api-review-0916-esb1qo.us-pdx-1.b10.run",
-                        "status": "DEPLOYED",
-                        "created_at": "2026-09-16T21:26:58.545765901Z",
-                        "updated_at": "2026-09-16T21:31:13Z",
-                        "created_by": "sandbox-automation",
-                        "updated_by": "sandbox-automation",
-                        "last_used_at": "2026-09-16T21:31:13Z",
-                        "expires_in": 86400,
-                    }
-                ]
-            ],
-        ),
-    ]
-    pagination: Annotated[
-        SandboxApiPagination,
-        Field(
-            description="Cursor pagination information. The cursor is present only when another page is available.",
+            description="Proxy configuration for routing sandbox HTTP traffic through the platform proxy with MITM inspection and per-destination header/body injection",
             examples=[
                 {
-                    "has_more": True,
-                    "cursor": "eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ",
+                    "allowed_domains": [
+                        "api.openai.com",
+                        "pypi.org",
+                        "files.pythonhosted.org",
+                        "registry.npmjs.org",
+                    ],
+                    "bypass": ["registry.npmjs.org"],
+                    "routing": [
+                        {
+                            "destinations": ["api.openai.com"],
+                            "headers": {
+                                "Authorization": "Bearer {{SECRET:openai-key}}"
+                            },
+                            "body": {"user": "baseten-api-review-0916"},
+                            "secrets": {
+                                "openai-key": "sk-proj-demo-not-a-valid-api-key"
+                            },
+                        }
+                    ],
                 }
             ],
         ),
-    ]
+    ] = None
+    subnet: Annotated[
+        str | None,
+        Field(
+            description="Subnet name for the sandbox. Always default; creation refuses any value.",
+            examples=["default"],
+        ),
+    ] = None
 
 
 class AuditLogEntry(BaseModel):
@@ -22066,6 +21821,447 @@ class CreateTrainingJob(BaseModel):
 class CreateTrainingJobRequest(BaseModel):
     training_job: Annotated[
         CreateTrainingJob, Field(description="The training job to create.")
+    ]
+
+
+class SandboxConfiguration(BaseModel):
+    lifecycle: Annotated[
+        SandboxLifecycle | None,
+        Field(
+            description="Lifecycle configuration controlling automatic sandbox deletion based on idle time, max age, or specific dates",
+            examples=[
+                {
+                    "expiration_policies": [
+                        {"action": "DELETE", "type": "TTL_IDLE", "value": "24h"},
+                        {"action": "DELETE", "type": "TTL_MAX_AGE", "value": "7d"},
+                        {
+                            "action": "DELETE",
+                            "type": "DATE",
+                            "value": "2026-09-23T21:26:58Z",
+                        },
+                    ],
+                    "terminated_retention": "24h",
+                }
+            ],
+        ),
+    ] = None
+    region: Annotated[
+        str | None,
+        Field(
+            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
+            examples=["us-pdx-1"],
+        ),
+    ] = None
+    envs: Annotated[
+        list[SandboxEnv] | None,
+        Field(
+            description="Environment variables injected into the sandbox.",
+            examples=[
+                [
+                    {"name": "NODE_ENV", "secret": False, "value": "production"},
+                    {"name": "PORT", "secret": False, "value": "3000"},
+                ]
+            ],
+        ),
+    ] = None
+    image: Annotated[
+        str | None,
+        Field(
+            description="Image reference including its tag. Built-in image references are returned in the canonical baseten/ namespace. Use baseten/base-image:latest to get started with the built-in sandbox execution API. This image is available directly without building, pushing, or listing images through GET /v1/sandboxes/images.",
+            examples=["baseten/base-image:latest"],
+        ),
+    ] = None
+    memory: Annotated[
+        int | None,
+        Field(
+            description="Memory allocation in megabytes. Must be between 1024 and 262144. When cpu is not set at creation, memory also determines the CPU allocation (by default 2048 MB = 1 vCPU, 4096 MB = 2, 8192 MB = 4, 16384 MB = 6, 32768 MB = 8, 65536 MB = 16, 131072 MB or more = 32).",
+            examples=[4096],
+            ge=512,
+            le=262144,
+        ),
+    ] = None
+    cpu: Annotated[
+        int | None,
+        Field(
+            description="Number of vCPUs the sandbox runs with. Always returned, including for sandboxes created without cpu, whose CPU allocation was derived from memory. Set at creation only.",
+            examples=[2],
+            ge=1,
+            le=32,
+        ),
+    ] = None
+    filesystem: Annotated[
+        SandboxFilesystem | None,
+        Field(
+            description="Filesystem configuration. Set at creation only.",
+            examples=[{"max_memory_usage": "80%"}],
+        ),
+    ] = None
+    volumes: Annotated[
+        list[SandboxVolumeAttachment] | None,
+        Field(
+            description="Volumes mounted in the sandbox. Set at creation only.",
+            max_length=1,
+        ),
+    ] = None
+    ports: Annotated[
+        list[SandboxPort] | None,
+        Field(
+            description="Set of ports for a resource",
+            examples=[[{"name": "http", "protocol": "HTTP", "target": 3000}]],
+        ),
+    ] = None
+    network: Annotated[
+        SandboxNetwork | None,
+        Field(
+            description="Network configuration for a sandbox including firewall rulesets, domain filtering, and proxy settings",
+            examples=[
+                {
+                    "proxy": {
+                        "allowed_domains": [
+                            "api.openai.com",
+                            "pypi.org",
+                            "files.pythonhosted.org",
+                            "registry.npmjs.org",
+                        ],
+                        "bypass": ["registry.npmjs.org"],
+                        "routing": [
+                            {
+                                "destinations": ["api.openai.com"],
+                                "headers": {
+                                    "Authorization": "Bearer {{SECRET:openai-key}}"
+                                },
+                                "body": {"user": "baseten-api-review-0916"},
+                                "secrets": {
+                                    "openai-key": "sk-proj-demo-not-a-valid-api-key"
+                                },
+                            }
+                        ],
+                    }
+                }
+            ],
+        ),
+    ] = None
+    external_id: Annotated[
+        str | None,
+        Field(
+            description="Caller-owned identifier for external lookups. Max 64 chars, alphanumeric + dash.",
+            examples=["api-review-20260916-001"],
+            max_length=64,
+            pattern="^[A-Za-z0-9-]+$",
+        ),
+    ] = None
+    labels: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Key-value pairs for organizing and filtering resources. Labels can be used to categorize resources by environment, project, team, or any custom taxonomy.",
+            examples=[
+                {"env": "development", "project": "api-review", "team": "engineering"}
+            ],
+        ),
+    ] = None
+
+
+class CreateSandboxRequest(BaseModel):
+    create_if_not_exists: Annotated[
+        bool | None,
+        Field(
+            description="When true, return the existing live sandbox with this name or recreate it if it is failed, terminated, or being deleted. The server handles concurrent creation and deletion races with a bounded wait; persistent contention returns a conflict. Requires name. Existing configuration is preserved. Defaults to false when omitted."
+        ),
+    ] = None
+    name: Annotated[
+        str | None,
+        Field(
+            description="Optional unique sandbox name. Generated by the server when omitted; immutable after creation.",
+            examples=["baseten-api-review-0916"],
+            min_length=1,
+        ),
+    ] = None
+    lifecycle: Annotated[
+        SandboxLifecycle | None,
+        Field(
+            description="Lifecycle configuration controlling automatic sandbox deletion based on idle time, max age, or specific dates",
+            examples=[
+                {
+                    "expiration_policies": [
+                        {"action": "DELETE", "type": "TTL_IDLE", "value": "24h"},
+                        {"action": "DELETE", "type": "TTL_MAX_AGE", "value": "7d"},
+                        {
+                            "action": "DELETE",
+                            "type": "DATE",
+                            "value": "2026-09-23T21:26:58Z",
+                        },
+                    ],
+                    "terminated_retention": "24h",
+                }
+            ],
+        ),
+    ] = None
+    region: Annotated[
+        str | None,
+        Field(
+            description="Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.",
+            examples=["us-pdx-1"],
+        ),
+    ] = None
+    envs: Annotated[
+        list[SandboxEnv] | None,
+        Field(
+            description="Environment variables injected into the sandbox.",
+            examples=[
+                [
+                    {"name": "NODE_ENV", "secret": False, "value": "production"},
+                    {"name": "PORT", "secret": False, "value": "3000"},
+                ]
+            ],
+        ),
+    ] = None
+    image: Annotated[
+        str,
+        Field(
+            description="Image reference including its tag. Defaults to baseten/base-image:latest, the built-in sandbox execution API. This image is available directly without building, pushing, or listing images through GET /v1/sandboxes/images.",
+            examples=["baseten/base-image:latest"],
+        ),
+    ] = "baseten/base-image:latest"
+    memory: Annotated[
+        int | None,
+        Field(
+            description="Memory allocation in megabytes. Must be between 1024 and 262144. Defaults to 4096, or to 8192 MB per vCPU (a 1:8 ratio) when only cpu is set, capped at the account's memory quota. When cpu is omitted, memory also determines the CPU allocation (by default 2048 MB = 1 vCPU, 4096 MB = 2, 8192 MB = 4, 16384 MB = 6, 32768 MB = 8, 65536 MB = 16, 131072 MB or more = 32).",
+            examples=[4096],
+            ge=512,
+            le=262144,
+        ),
+    ] = None
+    cpu: Annotated[
+        int | None,
+        Field(
+            description="Optional number of vCPUs, a whole number between 1 and 32. When omitted, the CPU allocation is derived from memory. When set, memory must be between 1024 and 8192 megabytes per vCPU (a ratio from 1:1 to 1:8), and cpu must not exceed the account's per-sandbox cpu quota. A value equal to the allocation memory alone would give is always accepted. When memory is omitted, it defaults to 8192 MB per vCPU, capped at the account's memory quota. Immutable after creation.",
+            examples=[2],
+            ge=1,
+            le=32,
+        ),
+    ] = None
+    filesystem: Annotated[
+        SandboxFilesystem | None,
+        Field(
+            description="Filesystem configuration. Set at creation only.",
+            examples=[{"max_memory_usage": "80%"}],
+        ),
+    ] = None
+    volumes: Annotated[
+        list[SandboxVolumeAttachment] | None,
+        Field(
+            description="Volumes mounted in the sandbox. Set at creation only.",
+            max_length=1,
+        ),
+    ] = None
+    ports: Annotated[
+        list[SandboxPort] | None,
+        Field(
+            description="Set of ports for a resource",
+            examples=[[{"name": "http", "protocol": "HTTP", "target": 3000}]],
+        ),
+    ] = None
+    network: Annotated[
+        SandboxNetwork | None,
+        Field(
+            description="Network configuration for a sandbox including firewall rulesets, domain filtering, and proxy settings. Creating a sandbox with a non-empty network requires the sandbox network feature for the team; without it, creation returns 403 with details.error_code FEATURE_NOT_ENABLED.",
+            examples=[
+                {
+                    "proxy": {
+                        "allowed_domains": [
+                            "api.openai.com",
+                            "pypi.org",
+                            "files.pythonhosted.org",
+                            "registry.npmjs.org",
+                        ],
+                        "bypass": ["registry.npmjs.org"],
+                        "routing": [
+                            {
+                                "destinations": ["api.openai.com"],
+                                "headers": {
+                                    "Authorization": "Bearer {{SECRET:openai-key}}"
+                                },
+                                "body": {"user": "baseten-api-review-0916"},
+                                "secrets": {
+                                    "openai-key": "sk-proj-demo-not-a-valid-api-key"
+                                },
+                            }
+                        ],
+                    }
+                }
+            ],
+        ),
+    ] = None
+    external_id: Annotated[
+        str | None,
+        Field(
+            description="Caller-owned identifier for external lookups. Max 64 chars, alphanumeric + dash.",
+            examples=["api-review-20260916-001"],
+            max_length=64,
+            pattern="^[A-Za-z0-9-]+$",
+        ),
+    ] = None
+    labels: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Key-value pairs for organizing and filtering resources. Labels can be used to categorize resources by environment, project, team, or any custom taxonomy.",
+            examples=[
+                {"env": "development", "project": "api-review", "team": "engineering"}
+            ],
+        ),
+    ] = None
+
+
+class Sandbox(SandboxConfiguration):
+    name: Annotated[
+        str,
+        Field(
+            description="Immutable sandbox name, provided by the client or generated by the server, used in sandbox_name path parameters.",
+            examples=["baseten-api-review-0916"],
+        ),
+    ]
+    url: Annotated[
+        AnyUrl,
+        Field(
+            description='Base URL of this sandbox\'s execution API, always present on successful creation. The URL is assigned before deployment completes; inspect status for readiness. Use this exact returned URL; do not reconstruct its hostname. Authenticate requests with your authentication token using Authorization: Bearer <token>. Do not send the Baseten API key directly. No additional routing headers are required. Fetch GET {url}/swagger/doc.json with that header for the API reference served by this sandbox. For example, POST {url}/process with Content-Type: application/json and {"command":"echo hello","waitForCompletion":true} executes a command and waits for its result. Execution API fields use camelCase, independently of this API\'s snake_case fields.',
+            examples=["https://sbx-baseten-api-review-0916-esb1qo.us-pdx-1.b10.run"],
+        ),
+    ]
+    status: Annotated[
+        Literal[
+            "DEPLOYING",
+            "DEPLOYED",
+            "FAILED",
+            "DEACTIVATING",
+            "DEACTIVATED",
+            "DELETING",
+            "TERMINATED",
+            "ARCHIVING",
+            "ARCHIVED",
+            "UNARCHIVING",
+            "BUILDING",
+            "UPLOADING",
+        ]
+        | str,
+        Field(description="Sandbox deployment status.", examples=["DEPLOYED"]),
+    ]
+    created_at: Annotated[
+        AwareDatetime,
+        Field(
+            description="Time the sandbox was created.",
+            examples=["2026-09-16T21:26:58.545765901Z"],
+        ),
+    ]
+    updated_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Time the sandbox was last updated.",
+            examples=["2026-09-16T21:31:13Z"],
+        ),
+    ] = None
+    created_by: Annotated[
+        str | None,
+        Field(
+            description="User or service account that created the sandbox.",
+            examples=["sandbox-automation"],
+        ),
+    ] = None
+    updated_by: Annotated[
+        str | None,
+        Field(
+            description="User or service account that last updated the sandbox.",
+            examples=["sandbox-automation"],
+        ),
+    ] = None
+    last_used_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Time the sandbox was last used.",
+            examples=["2026-09-16T21:31:13Z"],
+        ),
+    ] = None
+    expires_in: Annotated[
+        int | None,
+        Field(
+            description="Seconds remaining before automatic deletion, when expiration is configured.",
+            examples=[86400],
+            ge=0,
+        ),
+    ] = None
+
+
+class ListSandboxesResponse(BaseModel):
+    items: Annotated[
+        list[Sandbox],
+        Field(
+            description="Resources on this page.",
+            examples=[
+                [
+                    {
+                        "lifecycle": {
+                            "expiration_policies": [
+                                {
+                                    "action": "DELETE",
+                                    "type": "TTL_IDLE",
+                                    "value": "24h",
+                                },
+                                {
+                                    "action": "DELETE",
+                                    "type": "TTL_MAX_AGE",
+                                    "value": "7d",
+                                },
+                                {
+                                    "action": "DELETE",
+                                    "type": "DATE",
+                                    "value": "2026-09-23T21:26:58Z",
+                                },
+                            ],
+                            "terminated_retention": "24h",
+                        },
+                        "region": "us-pdx-1",
+                        "envs": [
+                            {
+                                "name": "NODE_ENV",
+                                "secret": False,
+                                "value": "production",
+                            },
+                            {"name": "PORT", "secret": False, "value": "3000"},
+                        ],
+                        "image": "baseten/base-image:latest",
+                        "memory": 4096,
+                        "cpu": 2,
+                        "ports": [{"name": "http", "protocol": "HTTP", "target": 3000}],
+                        "external_id": "api-review-20260916-001",
+                        "labels": {
+                            "env": "development",
+                            "project": "api-review",
+                            "team": "engineering",
+                        },
+                        "name": "baseten-api-review-0916",
+                        "url": "https://sbx-baseten-api-review-0916-esb1qo.us-pdx-1.b10.run",
+                        "status": "DEPLOYED",
+                        "created_at": "2026-09-16T21:26:58.545765901Z",
+                        "updated_at": "2026-09-16T21:31:13Z",
+                        "created_by": "sandbox-automation",
+                        "updated_by": "sandbox-automation",
+                        "last_used_at": "2026-09-16T21:31:13Z",
+                        "expires_in": 86400,
+                    }
+                ]
+            ],
+        ),
+    ]
+    pagination: Annotated[
+        SandboxApiPagination,
+        Field(
+            description="Cursor pagination information. The cursor is present only when another page is available.",
+            examples=[
+                {
+                    "has_more": True,
+                    "cursor": "eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ",
+                }
+            ],
+        ),
     ]
 
 
