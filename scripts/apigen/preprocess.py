@@ -90,6 +90,8 @@ def preprocess_spec(data: bytes) -> bytes:
     # generate dict[str, Any] instead.
     _fix_bare_object_schemas(doc)
 
+    _drop_password_format(doc)
+
     # TODO: Remove once the spec drops tags from SandboxImageV1, as the server
     # already has. Image get and delete responses omit tags, which the spec
     # still requires, so the generated model rejects them.
@@ -323,6 +325,22 @@ def _fix_bare_object_schemas(doc: dict) -> None:
             schema["additionalProperties"] = {}
 
 
+def _drop_password_format(node: object) -> None:
+    """Make ``format: password`` strings plain strings.
+
+    They would generate as SecretStr, which serializes as asterisks, so the
+    mask would be sent in place of the value.
+    """
+    if isinstance(node, dict):
+        if node.get("type") == "string" and node.get("format") == "password":
+            del node["format"]
+        for child in node.values():
+            _drop_password_format(child)
+    elif isinstance(node, list):
+        for child in node:
+            _drop_password_format(child)
+
+
 def _build_v1_renames(doc: dict) -> dict[str, str]:
     # A trailing V1 is dropped, and a name that is not a valid Python
     # identifier (e.g. archive.Change) is folded into PascalCase so it can
@@ -380,10 +398,12 @@ def _rename_refs(node: object, renames: dict[str, str]) -> None:
 
 
 def secret_fields(spec: bytes) -> frozenset[tuple[str, str]]:
-    """(schema, property) pairs a preprocessed spec marks ``x-secret: true``.
+    """(schema, property) pairs a preprocessed spec marks as secret.
 
-    Their generated fields are kept out of the model's repr, so printing or
-    logging a request does not leak them. They are still sent.
+    That is ``x-secret: true``, or ``writeOnly: true`` on the property or, for a
+    nullable one, on a member of its ``anyOf``. Their generated fields are kept
+    out of the model's repr, so printing or logging a request does not leak
+    them. They are still sent.
     """
     schemas = json.loads(spec).get("components", {}).get("schemas", {})
     return frozenset(
@@ -391,5 +411,9 @@ def secret_fields(spec: bytes) -> frozenset[tuple[str, str]]:
         for name, schema in schemas.items()
         if isinstance(schema, dict)
         for prop, prop_schema in (schema.get("properties") or {}).items()
-        if isinstance(prop_schema, dict) and prop_schema.get("x-secret") is True
+        if isinstance(prop_schema, dict)
+        and any(
+            part.get("x-secret") is True or part.get("writeOnly") is True
+            for part in (prop_schema, *prop_schema.get("anyOf", []))
+        )
     )

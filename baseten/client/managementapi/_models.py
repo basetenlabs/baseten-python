@@ -6,15 +6,7 @@ from __future__ import annotations
 from datetime import date as date_aliased
 from typing import Annotated, Any, Literal
 
-from pydantic import (
-    AnyUrl,
-    AwareDatetime,
-    BaseModel,
-    ConfigDict,
-    Field,
-    RootModel,
-    SecretStr,
-)
+from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 
 
 class BasetenLatestCheckpointConfig(BaseModel):
@@ -1792,8 +1784,9 @@ class CreateTelemetryExportConfigRequest(BaseModel):
         ),
     ]
     auth_header_value: Annotated[
-        SecretStr,
+        str,
         Field(
+            repr=False,
             description="Authentication header value",
             examples=["my-api-key-123"],
             title="Auth Header Value",
@@ -1884,8 +1877,9 @@ class UpdateTelemetryExportConfigRequest(BaseModel):
         ),
     ] = None
     auth_header_value: Annotated[
-        SecretStr | None,
+        str | None,
         Field(
+            repr=False,
             description="Authentication header value",
             examples=["my-api-key-123"],
             title="Auth Header Value",
@@ -14188,6 +14182,7 @@ class SandboxProxyTarget(BaseModel):
     secrets: Annotated[
         dict[str, str] | None,
         Field(
+            repr=False,
             description="Named secret values for this routing rule, referenced in headers/body via {{SECRET:name}}. Stored encrypted at rest. Write-only: never returned in API responses.",
             examples=[{"openai-key": "sk-proj-demo-not-a-valid-api-key"}],
         ),
@@ -14301,6 +14296,7 @@ class PushSandboxImageRequest(BaseModel):
     docker_config: Annotated[
         str | None,
         Field(
+            repr=False,
             description="Optional serialized registry authentication configuration for importing a private image. Used only when image is supplied; never returned.",
             examples=[
                 '{"auths":{"https://index.docker.io/v1/":{"auth":"YjEwLXJldmlldzpkZW1vLW5vdC1hLXZhbGlkLXJlZ2lzdHJ5LXRva2Vu"}}}'

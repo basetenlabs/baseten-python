@@ -26,6 +26,19 @@ MINIMAL_SECRET = {
     "team_name": "my-team",
 }
 
+MINIMAL_TELEMETRY_EXPORT_CONFIG = {
+    "id": "config-1",
+    "export_type": "LOGS",
+    "endpoint": "https://otel.example.com:4318",
+    "protocol": "OTLP_HTTP",
+    "metrics_temporality": None,
+    "auth_header_name": "DD-API-KEY",
+    "additional_headers": {},
+    "enabled": True,
+    "sample_percentage": 100,
+    "created_at": "2024-01-01T00:00:00Z",
+}
+
 
 def make_sync_client(fake: FakeTransport) -> ManagementClient:
     client = ManagementClient(api_key="test-key")
@@ -205,6 +218,33 @@ async def test_post_with_body() -> None:
     assert body["name"] == "MY_SECRET"
     assert body["value"] == "s3cret"
     await client.close()
+
+
+def test_credentials_sent_but_hidden_in_repr() -> None:
+    fake = FakeTransport(200, MINIMAL_TELEMETRY_EXPORT_CONFIG)
+    client = make_sync_client(fake)
+
+    create = baseten.client.managementapi.CreateTelemetryExportConfigRequest(
+        export_type="LOGS",
+        endpoint="https://otel.example.com:4318",
+        auth_header_name="DD-API-KEY",
+        auth_header_value="s3cret",
+        enabled=True,
+    )
+    client.api.post_telemetry_export_configs(request=create)
+    assert json.loads(fake.capture.body)["auth_header_value"] == "s3cret"
+    assert "s3cret" not in repr(create)
+
+    update = baseten.client.managementapi.UpdateTelemetryExportConfigRequest(
+        auth_header_value="s3cret"
+    )
+    client.api.patch_telemetry_export_configs(id="config-1", request=update)
+    assert json.loads(fake.capture.body) == {"auth_header_value": "s3cret"}
+    assert "s3cret" not in repr(update)
+
+    rule = baseten.client.managementapi.SandboxProxyTarget(secrets={"key": "s3cret"})
+    assert "s3cret" not in repr(rule)
+    client.close()
 
 
 @pytest.mark.asyncio
