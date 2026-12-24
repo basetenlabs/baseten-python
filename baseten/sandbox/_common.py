@@ -63,6 +63,19 @@ def format_duration(value: timedelta) -> str:
     return f"{round(value / timedelta(milliseconds=1))}ms"
 
 
+def require_sandbox_name(name: str, what: str) -> str:
+    """Return the sandbox's name for a control plane call on ``what``.
+
+    Fails for a sandbox from a URL alone, which has no name.
+    """
+    if name == "":
+        raise ValueError(
+            f"{what} need the sandbox's name, which a sandbox from "
+            "sandbox_from_url does not have; use SandboxClient.get"
+        )
+    return name
+
+
 def parse_duration(value: str, what: str) -> timedelta:
     """Parse a control plane duration, naming it as ``what`` in errors."""
     # Go duration syntax, or a whole number of days or weeks on its own, at

@@ -68,6 +68,11 @@ from baseten.sandbox import (
     SandboxProcessExecEventExit,
     SandboxProcessExecEventOutput,
     SandboxProcessWaitTimeoutError,
+    SandboxScheduleExecutionInfo,
+    SandboxScheduleInput,
+    SandboxScheduleTriggerAt,
+    SandboxScheduleTriggerCron,
+    SandboxScheduleTriggerSleep,
     SandboxVolumeMount,
     SandboxWebhookError,
     VolumeInfo,
@@ -1934,6 +1939,349 @@ def test_drive(shared: _Shared) -> None:
                 except ResponseError as err:
                     if err.status_code != 404:
                         print(f"cleanup of drive {name} failed: {err!r}")
+
+
+# Bound on a snapshot becoming ready, and on a restored sandbox serving the
+# snapshot's files. Each takes a few seconds for a small sandbox.
+_SNAPSHOT_WAIT = 120
+_SNAPSHOT_POLL = 1.0
+
+# Bound on archiving or unarchiving finishing. Each takes under 10 seconds for a
+# small sandbox.
+_ARCHIVE_WAIT = 180
+_ARCHIVE_POLL = 2.0
+
+# Bound on a one-time schedule running after its delay. The scheduler fires
+# within about a minute of the set time.
+_SCHEDULE_RUN_WAIT = 150
+_SCHEDULE_RUN_POLL = 2.0
+
+
+# Covers snapshots, both forks, and restore, on the sync client only, since the
+# async calls differ only in awaiting and each sandbox takes time. Uses its own
+# sandbox, since a restore replaces the sandbox's state.
+@pytest.mark.timeout(600)
+def test_snapshots_forks_and_restore() -> None:
+    _require_env()
+    started = datetime.now(UTC)
+    source_name, live_fork_name, snapshot_fork_name = _unique(), _unique(), _unique()
+    snapshot_name = f"snap-{_unique()}"
+    path = "/tmp/e2e-snapshot.txt"
+    print(f"sandbox {source_name}, forks {live_fork_name} and {snapshot_fork_name}")
+    # Every sandbox name is registered before its create, so even a partial
+    # create is removed; snapshot ids are registered once known.
+    sandbox_names: list[str] = []
+    snapshot_ids: list[str] = []
+
+    def delete_all(timeout_client: SandboxClient) -> None:
+        for snapshot_id in snapshot_ids:
+            with contextlib.suppress(SandboxAPIError):
+                timeout_client.snapshots.delete(id=snapshot_id)
+        for sandbox_name in sandbox_names:
+            with contextlib.suppress(SandboxAPIError):
+                timeout_client.delete(name=sandbox_name)
+
+    with _delete_on_timeout(delete_all), _client() as client:
+        try:
+            sandbox_names.append(source_name)
+            source = client.create(name=source_name, region=_REGION, labels=_LABELS)
+            source.fs.write(path=path, content="before")
+
+            created = source.snapshots.create(name=snapshot_name)
+            snapshot_ids.append(created.id)
+            assert (created.name, created.sandbox_name) == (snapshot_name, source_name)
+            assert created.sandbox_deleted is False
+            assert created.created_at is not None
+            _assert_within_run(started, created.created_at)
+
+            def ready() -> bool:
+                info = client.snapshots.get_info(id=created.id)
+                assert info.status != "FAILED"
+                return info.status == "READY"
+
+            elapsed = _eventually(
+                "snapshot ready", ready, _SNAPSHOT_WAIT, _SNAPSHOT_POLL
+            )
+            print(f"snapshot ready {elapsed:.1f}s after create")
+            assert client.snapshots.get_info(id=created.id).region == _REGION
+            assert [s.id for s in source.snapshots.list()] == [created.id]
+            # The team list is newest first, so the new snapshot comes early.
+            assert any(s.id == created.id for s in client.snapshots.list())
+
+            # Changed after the snapshot, so each fork shows which state it
+            # copied.
+            source.fs.write(path=path, content="after")
+
+            sandbox_names.append(live_fork_name)
+            live_fork = client.fork(
+                source_name=source_name,
+                name=live_fork_name,
+                labels={**_LABELS, "fork": "live"},
+                envs={"E2E_FORK": SandboxEnvValue(value="live", secret=False)},
+            )
+            assert live_fork.name == live_fork_name
+            assert live_fork.info.labels == {**_LABELS, "fork": "live"}
+            _wait_status(client, live_fork_name, "DEPLOYED", _SNAPSHOT_WAIT)
+            assert live_fork.fs.read(path=path) == "after"
+            env = live_fork.process.exec(
+                command="printenv E2E_FORK", wait_for_completion=True
+            )
+            assert (env.exit_code, env.stdout.strip()) == (0, "live")
+
+            sandbox_names.append(snapshot_fork_name)
+            snapshot_fork = client.fork(
+                snapshot_id=created.id, name=snapshot_fork_name, labels=_LABELS
+            )
+            assert snapshot_fork.name == snapshot_fork_name
+            _wait_status(client, snapshot_fork_name, "DEPLOYED", _SNAPSHOT_WAIT)
+            assert snapshot_fork.fs.read(path=path) == "before"
+
+            # By name, which the result resolves to the id.
+            restored = source.snapshots.restore(id=snapshot_name)
+            assert (restored.id, restored.sandbox_name) == (created.id, source_name)
+
+            def serves_snapshot() -> bool:
+                try:
+                    return source.fs.read(path=path) == "before"
+                except SandboxError:
+                    # Unreachable while its instance is replaced.
+                    return False
+
+            _eventually(
+                "restored sandbox serves the snapshot's file",
+                serves_snapshot,
+                _SNAPSHOT_WAIT,
+                _SNAPSHOT_POLL,
+            )
+            _wait_status(client, source_name, "DEPLOYED", _SNAPSHOT_WAIT)
+
+            # Forks keep running without the snapshot.
+            source.snapshots.delete(id=snapshot_name)
+            with pytest.raises(SandboxAPIError) as gone:
+                client.snapshots.get_info(id=created.id)
+            assert gone.value.status == 404
+            assert snapshot_fork.fs.read(path=path) == "before"
+        finally:
+            # Cleanup errors are printed rather than raised, so they never hide
+            # the test's own failure.
+            for snapshot_id in snapshot_ids:
+                try:
+                    client.snapshots.delete(id=snapshot_id)
+                except SandboxAPIError as err:
+                    if err.status != 404:
+                        print(f"cleanup of snapshot {snapshot_id} failed: {err!r}")
+            for sandbox_name in sandbox_names:
+                try:
+                    client.delete(name=sandbox_name)
+                except SandboxAPIError as err:
+                    if err.status != 404:
+                        print(f"cleanup of sandbox {sandbox_name} failed: {err!r}")
+
+
+# Covers archive and unarchive on the async client, with a sandbox of its own.
+@pytest.mark.asyncio
+@pytest.mark.timeout(600)
+async def test_archive_and_unarchive() -> None:
+    _require_env()
+    name = _unique()
+    # Not under /tmp, which the sandbox empties when it starts again.
+    path = "/root/e2e-archive.txt"
+    print(f"sandbox {name}")
+    with _delete_on_timeout(lambda timeout_client: timeout_client.delete(name=name)):
+        async with _async_client() as client:
+            try:
+                sandbox = await client.create(name=name, region=_REGION, labels=_LABELS)
+                await sandbox.fs.write(path=path, content="kept")
+
+                archiving = await client.archive(name=name)
+                assert (archiving.name, archiving.status) == (name, "ARCHIVING")
+                await _wait_status_async(client, name, "ARCHIVED", _ARCHIVE_WAIT)
+
+                # Archiving twice is refused while the sandbox is archived.
+                with pytest.raises(SandboxAPIError) as again:
+                    await client.archive(name=name)
+                assert again.value.status == 409
+
+                unarchiving = await client.unarchive(name=name)
+                assert unarchiving.status == "UNARCHIVING"
+                await _wait_status_async(client, name, "DEPLOYED", _ARCHIVE_WAIT)
+                assert await sandbox.fs.read(path=path) == "kept"
+            finally:
+                try:
+                    await client.delete(name=name)
+                except SandboxAPIError as err:
+                    if err.status != 404:
+                        print(f"cleanup of sandbox {name} failed: {err!r}")
+
+
+# Covers the schedule calls on the shared sandbox, on the sync client only,
+# since the async calls differ only in awaiting.
+def test_schedule_crud(shared: _Shared) -> None:
+    _require_env()
+    started = datetime.now(UTC)
+    process_name = _unique()
+    with _client() as client:
+        schedules = client.get(name=shared.name).schedules
+        schedule_id: str | None = None
+        try:
+            # Once a year, so it never runs during the test.
+            created = schedules.create(
+                trigger=SandboxScheduleTriggerCron(expression="0 0 1 1 *"),
+                input=SandboxScheduleInput(
+                    command="echo hello",
+                    name=process_name,
+                    envs={
+                        "E2E_SCHEDULE_SECRET": SandboxEnvValue(
+                            value="secret-value", secret=False
+                        )
+                    },
+                    working_dir="/tmp",
+                    keep_alive=False,
+                    timeout=timedelta(minutes=1),
+                ),
+                max_executions_retained=3,
+            )
+            schedule_id = created.id
+            assert created.sandbox_name == shared.name
+            assert created.trigger == SandboxScheduleTriggerCron(expression="0 0 1 1 *")
+            # Values are masked as secrets, under the same names, even one
+            # sent with secret false.
+            assert created.input == SandboxScheduleInput(
+                command="echo hello",
+                name=process_name,
+                envs={
+                    "E2E_SCHEDULE_SECRET": SandboxEnvValue(value="****", secret=True)
+                },
+                working_dir="/tmp",
+                keep_alive=False,
+                timeout=timedelta(minutes=1),
+            )
+            assert created.max_executions_retained == 3
+            assert created.created_by
+            assert created.created_at is not None
+            _assert_within_run(started, created.created_at)
+            assert created.updated_at is not None
+            _assert_within_run(started, created.updated_at)
+
+            assert schedules.get_info(id=created.id) == created
+            listed = [s for s in schedules.list() if s.id == created.id]
+            assert listed == [created]
+
+            updated = schedules.update(
+                id=created.id,
+                trigger=SandboxScheduleTriggerCron(expression="0 0 2 1 *"),
+                max_executions_retained=5,
+            )
+            assert updated.trigger == SandboxScheduleTriggerCron(expression="0 0 2 1 *")
+            assert updated.max_executions_retained == 5
+            # The input was not sent, so it stays.
+            assert updated.input == created.input
+            assert updated.updated_by
+
+            assert schedules.delete(id=created.id).id == created.id
+            schedule_id = None
+            with pytest.raises(SandboxAPIError) as gone:
+                schedules.get_info(id=created.id)
+            assert gone.value.status == 404
+        finally:
+            if schedule_id is not None:
+                try:
+                    schedules.delete(id=schedule_id)
+                except SandboxAPIError as err:
+                    if err.status != 404:
+                        print(f"cleanup of schedule {schedule_id} failed: {err!r}")
+
+
+# Covers a schedule running, on the shared sandbox and the sync client.
+@pytest.mark.timeout(_SCHEDULE_RUN_WAIT + 60)
+def test_schedule_runs_after_its_delay(shared: _Shared) -> None:
+    _require_env()
+    marker = f"/tmp/e2e-schedule-{_unique()}"
+    process_name = _unique()
+    with _client() as client:
+        sandbox = client.get(name=shared.name)
+        schedules = sandbox.schedules
+        created = schedules.create(
+            trigger=SandboxScheduleTriggerSleep(after=timedelta(seconds=5)),
+            input=SandboxScheduleInput(
+                command=f"sh -c 'echo ran > {marker}'", name=process_name
+            ),
+        )
+        try:
+            # A delay is stored as the time it resolves to.
+            assert isinstance(created.trigger, SandboxScheduleTriggerAt)
+            executions: list[SandboxScheduleExecutionInfo] = []
+
+            def ran() -> bool:
+                executions[:] = schedules.list_executions(schedule_id=created.id)
+                return bool(executions)
+
+            elapsed = _eventually(
+                "schedule ran", ran, _SCHEDULE_RUN_WAIT, _SCHEDULE_RUN_POLL
+            )
+            print(f"schedule ran {elapsed:.1f}s after create")
+            [execution] = executions
+            assert execution.sandbox_name == shared.name
+            assert (execution.status, execution.status_code, execution.error) == (
+                "SUCCEEDED",
+                200,
+                None,
+            )
+            assert execution.executed_at is not None
+            assert execution.process_name is not None
+            assert execution.process_name.startswith(process_name)
+
+            # The execution says the sandbox accepted the command; the file
+            # says it ran.
+            process = sandbox.process.wait(identifier=execution.process_name)
+            assert process.exit_code == 0
+            assert sandbox.fs.read(path=marker).strip() == "ran"
+        finally:
+            # A one-time schedule is removed after its run.
+            try:
+                schedules.delete(id=created.id)
+            except SandboxAPIError as err:
+                if err.status != 404:
+                    print(f"cleanup of schedule {created.id} failed: {err!r}")
+
+
+def _eventually(
+    what: str, check: Callable[[], bool], wait: float, poll: float
+) -> float:
+    # Polls until check passes, within wait seconds; any error check raises
+    # ends the wait. Returns how long it took.
+    begun = time.monotonic()
+    while not check():
+        if time.monotonic() - begun > wait:
+            pytest.fail(f"{what}: not within {wait}s")
+        time.sleep(poll)
+    return time.monotonic() - begun
+
+
+def _wait_status(
+    client: SandboxClient, name: str, status: str, wait: float
+) -> SandboxInfo:
+    def reached() -> bool:
+        info = client.get_info(name=name)
+        assert info.status != "FAILED"
+        return info.status == status
+
+    _eventually(f"{name} {status}", reached, wait, _ARCHIVE_POLL)
+    return client.get_info(name=name)
+
+
+async def _wait_status_async(
+    client: AsyncSandboxClient, name: str, status: str, wait: float
+) -> None:
+    # Reading the sandbox is what moves an unarchive along, so this client's
+    # key must be able to write sandboxes.
+    begun = time.monotonic()
+    while (info := await client.get_info(name=name)).status != status:
+        assert info.status != "FAILED"
+        if time.monotonic() - begun > wait:
+            pytest.fail(f"{name}: not {status} within {wait}s (last {info.status})")
+        await asyncio.sleep(_ARCHIVE_POLL)
+    print(f"{status} {time.monotonic() - begun:.1f}s after the call")
 
 
 def test_uses_http2_by_default(shared: _Shared) -> None:

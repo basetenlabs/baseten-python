@@ -12,6 +12,7 @@ from baseten.sandbox._common import (
     format_duration,
     paginate,
     paginate_async,
+    require_sandbox_name,
 )
 from baseten.sandbox._info import set_fields
 
@@ -137,7 +138,7 @@ class SandboxPreviews:
             expires_at: Delete the preview at this time. Cannot be combined
                 with *ttl*.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = api.create_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -170,7 +171,7 @@ class SandboxPreviews:
                 administrators. Defaults to false. Callers without the admin
                 role receive masked values even when true.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = api.get_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -189,7 +190,7 @@ class SandboxPreviews:
         Args:
             page_size: How many previews to fetch per underlying request.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
 
         def fetch_page(
             cursor: str | None,
@@ -241,7 +242,7 @@ class SandboxPreviews:
             expires_at: Delete the preview at this time, replacing any previous
                 expiration. Cannot be combined with *ttl*.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = api.update_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -270,7 +271,7 @@ class SandboxPreviews:
         Args:
             name: Name of the preview.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = api.delete_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -302,7 +303,7 @@ class SandboxPreviews:
                 instead of creating one. A token created moments before may not
                 be found yet, so a new one may be created anyway.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             token = api.create_sandbox_preview_token(
                 sandbox_name=sandbox_name,
@@ -330,7 +331,7 @@ class SandboxPreviews:
             preview_name: Name of the private preview.
             page_size: How many tokens to fetch per underlying request.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
 
         def fetch_page(
             cursor: str | None,
@@ -358,7 +359,7 @@ class SandboxPreviews:
             preview_name: Name of the private preview.
             token_name: Name of the token.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             api.delete_sandbox_preview_token(
                 sandbox_name=sandbox_name,
@@ -417,7 +418,7 @@ class AsyncSandboxPreviews:
             expires_at: Delete the preview at this time. Cannot be combined
                 with *ttl*.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = await api.create_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -450,7 +451,7 @@ class AsyncSandboxPreviews:
                 administrators. Defaults to false. Callers without the admin
                 role receive masked values even when true.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = await api.get_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -471,7 +472,7 @@ class AsyncSandboxPreviews:
         Args:
             page_size: How many previews to fetch per underlying request.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
 
         async def fetch_page(
             cursor: str | None,
@@ -523,7 +524,7 @@ class AsyncSandboxPreviews:
             expires_at: Delete the preview at this time, replacing any previous
                 expiration. Cannot be combined with *ttl*.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = await api.update_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -552,7 +553,7 @@ class AsyncSandboxPreviews:
         Args:
             name: Name of the preview.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             preview = await api.delete_sandbox_preview(
                 sandbox_name=sandbox_name,
@@ -584,7 +585,7 @@ class AsyncSandboxPreviews:
                 instead of creating one. A token created moments before may not
                 be found yet, so a new one may be created anyway.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             token = await api.create_sandbox_preview_token(
                 sandbox_name=sandbox_name,
@@ -612,7 +613,7 @@ class AsyncSandboxPreviews:
             preview_name: Name of the private preview.
             page_size: How many tokens to fetch per underlying request.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
 
         async def fetch_page(
             cursor: str | None,
@@ -640,7 +641,7 @@ class AsyncSandboxPreviews:
             preview_name: Name of the private preview.
             token_name: Name of the token.
         """
-        sandbox_name = _sandbox_name(self._context.name)
+        sandbox_name = require_sandbox_name(self._context.name, "previews")
         with self._context.control_api() as api:
             await api.delete_sandbox_preview_token(
                 sandbox_name=sandbox_name,
@@ -650,16 +651,6 @@ class AsyncSandboxPreviews:
                     **set_fields(team_id=self._context.team_id)
                 ),
             )
-
-
-def _sandbox_name(name: str) -> str:
-    """Return the sandbox's name, failing for a sandbox from a URL alone."""
-    if name == "":
-        raise ValueError(
-            "previews need the sandbox's name, which a sandbox from "
-            "sandbox_from_url does not have; use SandboxClient.get"
-        )
-    return name
 
 
 def _optional_dict(values: Mapping[str, str] | None) -> dict[str, str] | None:

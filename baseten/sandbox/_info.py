@@ -356,7 +356,7 @@ def sandbox_info_from_api(sandbox: baseten.client.managementapi.Sandbox) -> Sand
         memory=sandbox.memory,
         cpu=sandbox.cpu,
         region=sandbox.region,
-        envs=_envs_from_api(sandbox.envs),
+        envs=envs_from_api(sandbox.envs),
         labels=dict(sandbox.labels or {}),
         external_id=sandbox.external_id,
         lifecycle=None
@@ -615,9 +615,10 @@ def _policy_from_api(
             )
 
 
-def _envs_from_api(
+def envs_from_api(
     envs: list[baseten.client.managementapi.SandboxEnv] | None,
 ) -> dict[str, SandboxEnvValue]:
+    """Convert the control plane's environment variables, ``None`` meaning none."""
     result: dict[str, SandboxEnvValue] = {}
     for env in envs or []:
         if env.name is None:

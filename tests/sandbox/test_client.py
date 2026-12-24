@@ -495,6 +495,95 @@ class TestSandboxClient:
         )
         assert api.client().delete(name="sbx").status == "DELETING"
 
+    def test_forks_a_running_sandbox_with_every_field_mapped(self) -> None:
+        api = _Api()
+        api.route(
+            "POST", "/v1/sandboxes/instances/src/fork", _record("fork"), status=201
+        )
+        api.route("GET", "/process", httpx.Response(200, json=[]))
+        forked = api.client(team_id="team-1").fork(
+            source_name="src",
+            name="fork",
+            envs={"A": SandboxEnvValue(value="1", secret=False)},
+            labels={},
+            lifecycle=SandboxLifecycle(
+                expiration_policies=[
+                    SandboxExpirationPolicyIdle(after=timedelta(hours=1))
+                ]
+            ),
+        )
+        request = api.requests[0]
+        assert dict(request.url.params) == {"team_id": "team-1"}
+        assert _body(request) == {
+            "name": "fork",
+            "envs": [{"name": "A", "value": "1", "secret": False}],
+            "labels": {},
+            "lifecycle": {
+                "expiration_policies": [
+                    {"type": "TTL_IDLE", "action": "DELETE", "value": "3600000ms"}
+                ]
+            },
+        }
+        assert (forked.name, forked.info.name, forked.url) == (
+            "fork",
+            "fork",
+            _SANDBOX_URL,
+        )
+        # The result is a sandbox to work in, like a created one.
+        forked.raw_api.get_process()
+        assert api.requests[1].url.host == "sbx.example.dev"
+
+    def test_forks_a_snapshot_sending_only_set_fields(self) -> None:
+        api = _Api()
+        api.route(
+            "POST", "/v1/sandboxes/snapshots/snap-1/fork", _record("fork"), status=201
+        )
+        forked = api.client().fork(snapshot_id="snap-1", name="fork")
+        assert _body(api.requests[0]) == {"name": "fork"}
+        assert "team_id" not in api.requests[0].url.params
+        assert forked.info.name == "fork"
+
+    def test_fork_needs_exactly_one_source(self) -> None:
+        api = _Api()
+        client = api.client()
+        with pytest.raises(TypeError, match="got none"):
+            client.fork(name="fork")  # ty: ignore[no-matching-overload]
+        with pytest.raises(TypeError, match="got source_name, snapshot_id"):
+            client.fork(name="fork", source_name="a", snapshot_id="b")  # ty: ignore[no-matching-overload]
+        assert api.requests == []
+
+    def test_archives_and_unarchives_returning_records(self) -> None:
+        api = _Api()
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances/sbx/archive",
+            _record(status="ARCHIVING"),
+            status=202,
+        )
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances/sbx/unarchive",
+            _record(status="UNARCHIVING"),
+            status=202,
+        )
+        client = api.client(team_id="team-1")
+        assert client.archive(name="sbx").status == "ARCHIVING"
+        assert client.unarchive(name="sbx").status == "UNARCHIVING"
+        assert [request.content for request in api.requests] == [b"", b""]
+        assert [r.url.params["team_id"] for r in api.requests] == ["team-1"] * 2
+
+    def test_fails_archive_server_rejects(self) -> None:
+        api = _Api()
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances/sbx/archive",
+            {"code": "CONFLICT", "message": "already archived"},
+            status=409,
+        )
+        with pytest.raises(SandboxAPIError) as raised:
+            api.client().archive(name="sbx")
+        assert raised.value.status == 409
+
     def test_mints_sandbox_token_with_credentials(self) -> None:
         api = _Api()
         api.route("GET", "/v1/sandboxes/instances/sbx", _record())
@@ -551,6 +640,35 @@ class TestAsyncSandboxClient:
         assert _body(api.requests[0]) == {"name": "sbx"}
         assert [r.url.params.get("team_id") for r in api.requests[:2]] == ["team-1"] * 2
         assert api.authorizations == ["Bearer token-1"] * 3
+
+    @pytest.mark.asyncio
+    async def test_forks_archives_and_unarchives(self) -> None:
+        api = _Api()
+        api.route("POST", "/v1/sandboxes/instances/src/fork", _record("f1"), status=201)
+        api.route(
+            "POST", "/v1/sandboxes/snapshots/snap-1/fork", _record("f2"), status=201
+        )
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances/f1/archive",
+            _record("f1", status="ARCHIVING"),
+            status=202,
+        )
+        api.route(
+            "POST",
+            "/v1/sandboxes/instances/f1/unarchive",
+            _record("f1", status="UNARCHIVING"),
+            status=202,
+        )
+        client = api.async_client(team_id="team-1")
+        assert (await client.fork(source_name="src", name="f1")).info.name == "f1"
+        assert (await client.fork(snapshot_id="snap-1", name="f2")).name == "f2"
+        assert (await client.archive(name="f1")).status == "ARCHIVING"
+        assert (await client.unarchive(name="f1")).status == "UNARCHIVING"
+        assert [_body(r) for r in api.requests[:2]] == [{"name": "f1"}, {"name": "f2"}]
+        with pytest.raises(TypeError, match="exactly one"):
+            await client.fork(name="f3")  # ty: ignore[no-matching-overload]
+        assert len(api.requests) == 4
 
     @pytest.mark.asyncio
     async def test_lists_across_pages(self) -> None:
