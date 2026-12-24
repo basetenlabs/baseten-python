@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import date as date_aliased
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 
@@ -206,6 +207,25 @@ class FileSummary(BaseModel):
     ]
 
 
+class GetSecretsUsagesParams(BaseModel):
+    cursor: Annotated[
+        str | None,
+        Field(
+            description="Opaque cursor returned by a previous page. Omit to fetch the first page.",
+            title="Cursor",
+        ),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(
+            description="Maximum number of items to return.",
+            ge=1,
+            le=1000,
+            title="Limit",
+        ),
+    ] = 100
+
+
 class GetTeamsParams(BaseModel):
     name: Annotated[
         str | None,
@@ -236,7 +256,7 @@ class GetTeamsUsersParams(BaseModel):
     direct_only: Annotated[
         bool,
         Field(
-            description="When true, includes direct team memberships and unrestricted direct standard team role assignments in `access_roles`, leaving out users whose access comes only from a directory group or from being an organization admin",
+            description="When true, lists only users given a team role directly, through team membership or a standard team role assigned for the entire team. Leaves out users whose access comes only from a directory group or from being an organization admin",
             title="Direct Only",
         ),
     ] = False
@@ -1347,6 +1367,238 @@ class DeleteSandboxParams(BaseModel):
         str | None,
         Field(
             description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ForkSandboxParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ArchiveSandboxParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class UnarchiveSandboxParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ListSandboxInstanceSnapshotsParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class CreateSandboxInstanceSnapshotParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class DeleteSandboxInstanceSnapshotParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class RestoreSandboxInstanceSnapshotParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ListSandboxSnapshotsParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+    cursor: Annotated[
+        str | None,
+        Field(
+            description="Opaque cursor from the previous page; omit for the first page.",
+            examples=[
+                "eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ"
+            ],
+        ),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(
+            description="Maximum number of items to return.",
+            examples=[20],
+            ge=1,
+            le=100,
+        ),
+    ] = 20
+
+
+class GetSandboxSnapshotParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class DeleteSandboxSnapshotParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ForkSandboxSnapshotParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ListSandboxSchedulesParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+    cursor: Annotated[
+        str | None,
+        Field(
+            description="Opaque cursor from the previous page; omit for the first page.",
+            examples=[
+                "eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ"
+            ],
+        ),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(
+            description="Maximum number of items to return.",
+            examples=[20],
+            ge=1,
+            le=100,
+        ),
+    ] = 20
+
+
+class CreateSandboxScheduleParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class GetSandboxScheduleParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class UpdateSandboxScheduleParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class DeleteSandboxScheduleParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+
+
+class ListSandboxScheduleExecutionsParams(BaseModel):
+    team_id: Annotated[
+        str | None,
+        Field(
+            description="Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden.",
+            min_length=1,
+        ),
+    ] = None
+    cursor: Annotated[
+        str | None,
+        Field(
+            description="Opaque cursor from the previous page; omit for the first page.",
+            examples=[
+                "eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ"
+            ],
+        ),
+    ] = None
+    limit: Annotated[
+        int,
+        Field(
+            description="Maximum number of items to return.",
+            examples=[20],
+            ge=1,
+            le=100,
+        ),
+    ] = 20
+    schedule_id: Annotated[
+        str | None,
+        Field(
+            description="Return only the runs of this schedule. A schedule id with no runs, or no schedule, returns an empty list.",
+            examples=["schedule-0"],
             min_length=1,
         ),
     ] = None
@@ -3215,6 +3467,20 @@ class Secret(BaseModel):
         str,
         Field(description="Name of the team the secret belongs to", title="Team Name"),
     ]
+    active: Annotated[
+        bool | None,
+        Field(
+            description="Whether a workload that imports this secret is building or running with it now, including workloads you can't read. Absent until secret usage is available for your organization.",
+            title="Active",
+        ),
+    ] = None
+    last_active_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Last time a workload that imports this secret built or ran with it, in ISO 8601 format, including workloads you can't read. The current time while one is building or running. Null when no workload that still imports it has built or run with it. Absent until secret usage is available for your organization.",
+            title="Last Active At",
+        ),
+    ] = None
 
 
 class Secrets(BaseModel):
@@ -3242,6 +3508,13 @@ class UpsertSecretRequest(BaseModel):
 
 class SecretTombstone(BaseModel):
     name: Annotated[str, Field(description="Name of the deleted secret", title="Name")]
+
+
+class SecretDeployment(BaseModel):
+    id: Annotated[str, Field(title="Id")]
+    name: Annotated[str | None, Field(title="Name")]
+    model_id: Annotated[str, Field(title="Model Id")]
+    model_name: Annotated[str | None, Field(title="Model Name")]
 
 
 class EnvironmentGroupUser(BaseModel):
@@ -3435,7 +3708,7 @@ class TeamUser(BaseModel):
     access_roles: Annotated[
         list[TeamUserAccessRole] | None,
         Field(
-            description="Catalog roles assigned directly to this user across the whole team. Assignments limited to specific resources or environments are omitted.",
+            description="Catalog roles assigned directly to this user in the team, including roles limited to specific resources or environments. To see what a role is limited to, use `GET /v1/users/{user_id}/access`.",
             title="Access Roles",
         ),
     ] = None
@@ -4715,6 +4988,82 @@ class AuditLogEventInvitedUserTeamRoleUpdated(BaseModel):
     ]
 
 
+class AuditLogEventLoopsCheckpointDeleted(BaseModel):
+    event_type: Annotated[
+        Literal["LOOPS_CHECKPOINT_DELETED"], Field(title="Event Type")
+    ]
+    loops_checkpoint_id: Annotated[
+        str, Field(description="ID of the checkpoint.", title="Loops Checkpoint Id")
+    ]
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
+    ]
+    loops_run_id: Annotated[
+        str,
+        Field(
+            description="ID of the Loops run that saved the checkpoint.",
+            title="Loops Run Id",
+        ),
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    reason: Annotated[
+        Literal["TTL_EXPIRED"] | str | None,
+        Field(
+            description="What caused it: the checkpoint's TTL expired, or its job, project, team or Loops run was deleted. Null when someone deleted the checkpoint directly; the actor says who."
+        ),
+    ] = None
+
+
+class AuditLogEventLoopsCheckpointDeployed(BaseModel):
+    model_id: Annotated[
+        str,
+        Field(
+            description="ID of the model the checkpoint was deployed to.",
+            title="Model Id",
+        ),
+    ]
+    model_name: Annotated[
+        str, Field(description="Name of that model.", title="Model Name")
+    ]
+    deployment_id: Annotated[
+        str,
+        Field(
+            description="ID of the model deployment serving the checkpoint.",
+            title="Deployment Id",
+        ),
+    ]
+    deployment_name: Annotated[
+        str, Field(description="Name of that deployment.", title="Deployment Name")
+    ]
+    event_type: Annotated[
+        Literal["LOOPS_CHECKPOINT_DEPLOYED"], Field(title="Event Type")
+    ]
+    loops_checkpoint_id: Annotated[
+        str, Field(description="ID of the checkpoint.", title="Loops Checkpoint Id")
+    ]
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
+    ]
+    loops_run_id: Annotated[
+        str,
+        Field(
+            description="ID of the Loops run that saved the checkpoint.",
+            title="Loops Run Id",
+        ),
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+
+
 class AuditLogEventLoopsCheckpointTtlUpdated(BaseModel):
     checkpoint_name: Annotated[
         str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
@@ -4843,6 +5192,12 @@ class AuditLogEventOrganizationAccessSettingsUpdated(BaseModel):
     new_allow_team_admins_to_manage_roles: Annotated[
         bool, Field(title="New Allow Team Admins To Manage Roles")
     ]
+    previous_everyone_can_see_pricing: Annotated[
+        bool, Field(title="Previous Everyone Can See Pricing")
+    ] = True
+    new_everyone_can_see_pricing: Annotated[
+        bool, Field(title="New Everyone Can See Pricing")
+    ] = True
 
 
 class AuditLogEventOrganizationApiKeySettingsUpdated(BaseModel):
@@ -4898,6 +5253,16 @@ class AuditLogEventOrganizationCheckpointTtlPolicyUpdated(BaseModel):
             description="Maximum TTL before the change, in seconds.",
             title="Previous Max Ttl Seconds",
         ),
+    ] = None
+    default_ttl_mode: Annotated[
+        Literal["PLATFORM_DEFAULT", "CUSTOM", "NEVER"] | str | None,
+        Field(
+            description="What checkpoints saved without a TTL now get: the platform default, the custom `default_ttl_seconds`, or no expiry. Null when not recorded."
+        ),
+    ] = None
+    previous_default_ttl_mode: Annotated[
+        Literal["PLATFORM_DEFAULT", "CUSTOM", "NEVER"] | str | None,
+        Field(description="Default mode before the change."),
     ] = None
 
 
@@ -4992,6 +5357,7 @@ class AuditLogEventProviderConnectionCreated(BaseModel):
     provider_connection_id: Annotated[str, Field(title="Provider Connection Id")]
     provider: Annotated[str, Field(title="Provider")]
     secret_name: Annotated[str, Field(title="Secret Name")]
+    auth_method: Annotated[str | None, Field(title="Auth Method")] = None
 
 
 class AuditLogEventProviderConnectionDeleted(BaseModel):
@@ -5001,6 +5367,7 @@ class AuditLogEventProviderConnectionDeleted(BaseModel):
     provider_connection_id: Annotated[str, Field(title="Provider Connection Id")]
     provider: Annotated[str, Field(title="Provider")]
     secret_name: Annotated[str, Field(title="Secret Name")]
+    auth_method: Annotated[str | None, Field(title="Auth Method")] = None
 
 
 class AuditLogEventProviderConnectionUpdated(BaseModel):
@@ -5010,6 +5377,7 @@ class AuditLogEventProviderConnectionUpdated(BaseModel):
     provider_connection_id: Annotated[str, Field(title="Provider Connection Id")]
     provider: Annotated[str, Field(title="Provider")]
     secret_name: Annotated[str, Field(title="Secret Name")]
+    auth_method: Annotated[str | None, Field(title="Auth Method")] = None
 
 
 class AuditLogEventReplicaTerminated(BaseModel):
@@ -5183,6 +5551,31 @@ class AuditLogEventTeamIpAllowlistUpdated(BaseModel):
     new_cidrs: Annotated[list[str], Field(title="New Cidrs")]
 
 
+class AuditLogEventTeamTrainingGpuCapacityUpdated(BaseModel):
+    event_type: Annotated[
+        Literal["TEAM_TRAINING_GPU_CAPACITY_UPDATED"], Field(title="Event Type")
+    ]
+    team_id: Annotated[str, Field(description="ID of the team.", title="Team Id")]
+    team_name: Annotated[str, Field(description="Name of the team.", title="Team Name")]
+    gpu_type: Annotated[
+        str, Field(description="GPU type the limit applies to.", title="Gpu Type")
+    ]
+    max_gpus: Annotated[
+        int | None,
+        Field(
+            description="Most GPUs of this type the team's training jobs can use at once after the change. Null if the team no longer has a limit of its own.",
+            title="Max Gpus",
+        ),
+    ] = None
+    previous_max_gpus: Annotated[
+        int | None,
+        Field(
+            description="The limit before the change. Null if there was none.",
+            title="Previous Max Gpus",
+        ),
+    ] = None
+
+
 class AuditLogEventTeamUpdated(BaseModel):
     event_type: Annotated[Literal["TEAM_UPDATED"], Field(title="Event Type")]
     team_id: Annotated[str, Field(title="Team Id")]
@@ -5260,6 +5653,132 @@ class AuditLogEventTelemetryExportUpdated(BaseModel):
     ]
 
 
+class AuditLogEventTrainingJobArtifactsDownloaded(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    training_job_id: Annotated[
+        str, Field(description="ID of the training job.", title="Training Job Id")
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    event_type: Annotated[
+        Literal["TRAINING_JOB_ARTIFACTS_DOWNLOADED"], Field(title="Event Type")
+    ]
+
+
+class AuditLogEventTrainingJobCheckpointDeleted(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    event_type: Annotated[
+        Literal["TRAINING_JOB_CHECKPOINT_DELETED"], Field(title="Event Type")
+    ]
+    training_job_checkpoint_id: Annotated[
+        str,
+        Field(description="ID of the checkpoint.", title="Training Job Checkpoint Id"),
+    ]
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
+    ]
+    training_job_id: Annotated[
+        str,
+        Field(
+            description="ID of the training job that saved the checkpoint.",
+            title="Training Job Id",
+        ),
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    reason: Annotated[
+        Literal["TTL_EXPIRED"] | str | None,
+        Field(
+            description="What caused it: the checkpoint's TTL expired, or its job, project, team or Loops run was deleted. Null when someone deleted the checkpoint directly; the actor says who."
+        ),
+    ] = None
+
+
+class AuditLogEventTrainingJobCheckpointDeployed(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    model_id: Annotated[
+        str,
+        Field(
+            description="ID of the model the checkpoint was deployed to.",
+            title="Model Id",
+        ),
+    ]
+    model_name: Annotated[
+        str, Field(description="Name of that model.", title="Model Name")
+    ]
+    deployment_id: Annotated[
+        str,
+        Field(
+            description="ID of the model deployment serving the checkpoint.",
+            title="Deployment Id",
+        ),
+    ]
+    deployment_name: Annotated[
+        str, Field(description="Name of that deployment.", title="Deployment Name")
+    ]
+    event_type: Annotated[
+        Literal["TRAINING_JOB_CHECKPOINT_DEPLOYED"], Field(title="Event Type")
+    ]
+    training_job_checkpoint_id: Annotated[
+        str,
+        Field(description="ID of the checkpoint.", title="Training Job Checkpoint Id"),
+    ]
+    checkpoint_name: Annotated[
+        str, Field(description="Name of the checkpoint.", title="Checkpoint Name")
+    ]
+    training_job_id: Annotated[
+        str,
+        Field(
+            description="ID of the training job that saved the checkpoint.",
+            title="Training Job Id",
+        ),
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+
+
 class AuditLogEventTrainingJobCheckpointTtlUpdated(BaseModel):
     training_project_id: Annotated[
         str,
@@ -5333,6 +5852,66 @@ class AuditLogEventTrainingJobCreated(BaseModel):
         ),
     ] = None
     event_type: Annotated[Literal["TRAINING_JOB_CREATED"], Field(title="Event Type")]
+
+
+class AuditLogEventTrainingJobInteractiveSessionStarted(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    training_job_id: Annotated[
+        str, Field(description="ID of the training job.", title="Training Job Id")
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    event_type: Annotated[
+        Literal["TRAINING_JOB_INTERACTIVE_SESSION_STARTED"], Field(title="Event Type")
+    ]
+    interactive_session_id: Annotated[
+        str,
+        Field(
+            description="ID of the interactive session.", title="Interactive Session Id"
+        ),
+    ]
+    node_rank: Annotated[
+        str,
+        Field(
+            description="Which node of the job the session runs on, from 0.",
+            title="Node Rank",
+        ),
+    ]
+    session_provider: Annotated[
+        Literal["vs_code", "cursor", "ssh"] | str,
+        Field(
+            description="How the session is reached.",
+            title="V1InteractiveSessionProvider",
+        ),
+    ]
+    auth_provider: Annotated[
+        Literal["github", "microsoft"] | str,
+        Field(
+            description="Where the person signed in.",
+            title="V1InteractiveSessionAuthProvider",
+        ),
+    ]
+    expires_at: Annotated[
+        str | None,
+        Field(
+            description="When the session ends, in ISO 8601. Empty if it has no timeout.",
+            title="Expires At",
+        ),
+    ] = None
 
 
 class AuditLogEventTrainingProjectCreated(BaseModel):
@@ -9320,11 +9899,42 @@ class PatchTeamTrainingGpuCapacityResponse(BaseModel):
     ]
 
 
+class TrainingCheckpointTtlPolicy(BaseModel):
+    default_ttl_mode: Annotated[
+        Literal["PLATFORM_DEFAULT", "CUSTOM", "NEVER"] | str,
+        Field(
+            description="What training job and Loops checkpoints saved without a TTL get: `PLATFORM_DEFAULT` (`max_ttl_seconds` if set, otherwise `platform_default_ttl_seconds`), `CUSTOM` (`default_ttl_seconds`), or `NEVER` (kept until deleted).",
+            title="TrainingCheckpointTtlDefaultModeV1",
+        ),
+    ]
+    default_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Set only when `default_ttl_mode` is `CUSTOM`.",
+            title="Default Ttl Seconds",
+        ),
+    ]
+    max_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused, and `default_ttl_mode` can't be `NEVER`. Null means no limit.",
+            title="Max Ttl Seconds",
+        ),
+    ]
+    platform_default_ttl_seconds: Annotated[
+        int | None,
+        Field(
+            description="TTL in seconds that Baseten gives checkpoints saved without one when the organization's mode is `PLATFORM_DEFAULT` and it has no maximum. Null means none: such checkpoints are kept.",
+            title="Platform Default Ttl Seconds",
+        ),
+    ]
+
+
 class DefaultTtlSeconds(RootModel[int]):
     root: Annotated[
         int,
         Field(
-            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Set only when `default_ttl_mode` is `CUSTOM`.",
             ge=3600,
             le=315360000,
             title="Default Ttl Seconds",
@@ -9336,7 +9946,7 @@ class MaxTtlSeconds(RootModel[int]):
     root: Annotated[
         int,
         Field(
-            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused, and `default_ttl_mode` can't be `NEVER`. Null means no limit.",
             ge=3600,
             le=315360000,
             title="Max Ttl Seconds",
@@ -9344,35 +9954,24 @@ class MaxTtlSeconds(RootModel[int]):
     ]
 
 
-class TrainingCheckpointTtlPolicy(BaseModel):
-    default_ttl_seconds: Annotated[
-        DefaultTtlSeconds | None,
-        Field(
-            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
-            title="Default Ttl Seconds",
-        ),
-    ]
-    max_ttl_seconds: Annotated[
-        MaxTtlSeconds | None,
-        Field(
-            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
-            title="Max Ttl Seconds",
-        ),
-    ]
-
-
 class SetTrainingCheckpointTtlPolicyRequest(BaseModel):
+    default_ttl_mode: Annotated[
+        Literal["PLATFORM_DEFAULT", "CUSTOM", "NEVER"] | str | None,
+        Field(
+            description="What training job and Loops checkpoints saved without a TTL get: `PLATFORM_DEFAULT`, `CUSTOM` (`default_ttl_seconds`), or `NEVER`. Omitted means `CUSTOM` when `default_ttl_seconds` is set, otherwise `PLATFORM_DEFAULT`."
+        ),
+    ] = None
     default_ttl_seconds: Annotated[
         DefaultTtlSeconds | None,
         Field(
-            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.",
+            description="Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Set only when `default_ttl_mode` is `CUSTOM`.",
             title="Default Ttl Seconds",
         ),
     ]
     max_ttl_seconds: Annotated[
         MaxTtlSeconds | None,
         Field(
-            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.",
+            description="Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused, and `default_ttl_mode` can't be `NEVER`. Null means no limit.",
             title="Max Ttl Seconds",
         ),
     ]
@@ -10923,6 +11522,13 @@ class OrganizationInfo(BaseModel):
             title="Allow Service Account Api Keys",
         ),
     ]
+    everyone_can_see_pricing: Annotated[
+        bool | None,
+        Field(
+            description="Whether everyone, including API keys, can view organization pricing. Defaults to true. Null when access settings are unavailable to the caller.",
+            title="Everyone Can See Pricing",
+        ),
+    ] = None
     allow_team_admins_to_manage_roles: Annotated[
         bool | None,
         Field(
@@ -10948,6 +11554,13 @@ class UpdateOrganizationRequest(BaseModel):
         Field(
             description="Whether new team and organization API keys can be created. Null is not accepted.",
             title="Allow Service Account Api Keys",
+        ),
+    ] = None
+    everyone_can_see_pricing: Annotated[
+        bool | None,
+        Field(
+            description="Allow everyone, including API keys, to see pricing. When false, only organization roles with pricing.read grant access. Null is not accepted.",
+            title="Everyone Can See Pricing",
         ),
     ] = None
     allow_team_admins_to_manage_roles: Annotated[
@@ -12988,9 +13601,23 @@ class UpdateGridUserSettingsRequest(BaseModel):
     ] = None
 
 
-class GridConnectionBedrockAccessKeysAuth(BaseModel):
+class GridConnectionAccessKeysAuth(BaseModel):
+    secret_id: Annotated[
+        str,
+        Field(
+            description="Identifier of the team secret holding the credential.",
+            title="Secret Id",
+        ),
+    ]
+    secret_name: Annotated[
+        str,
+        Field(
+            description="Name of the team secret holding the credential.",
+            title="Secret Name",
+        ),
+    ]
     method: Annotated[
-        Literal["access_keys"],
+        Literal["ACCESS_KEYS"],
         Field(
             description='The secret holds the access keys of an IAM user, as the base64-encoded JSON object `{"AccessKeyId": "...", "SecretAccessKey": "..."}`',
             title="Method",
@@ -12998,34 +13625,24 @@ class GridConnectionBedrockAccessKeysAuth(BaseModel):
     ]
 
 
-class GridConnectionBedrockApiKeyAuth(BaseModel):
-    method: Annotated[
-        Literal["api_key"],
-        Field(
-            description="The secret holds a long-term Amazon Bedrock API key.",
-            title="Method",
-        ),
-    ]
-
-
-class GridConnectionConfigAnthropic(BaseModel):
-    provider: Annotated[
-        Literal["ANTHROPIC"],
-        Field(description="Provider kind for Anthropic.", title="Provider"),
-    ]
+class GridConnectionApiKeyAuth(BaseModel):
     secret_id: Annotated[
         str,
         Field(
-            description="Identifier of the team secret holding the provider API key.",
+            description="Identifier of the team secret holding the credential.",
             title="Secret Id",
         ),
     ]
     secret_name: Annotated[
         str,
         Field(
-            description="Name of the team secret holding the provider API key.",
+            description="Name of the team secret holding the credential.",
             title="Secret Name",
         ),
+    ]
+    method: Annotated[
+        Literal["API_KEY"],
+        Field(description="The secret holds a provider API key.", title="Method"),
     ]
 
 
@@ -13034,26 +13651,16 @@ class GridConnectionConfigAzure(BaseModel):
         Literal["AZURE"],
         Field(description="Provider kind for Microsoft Azure.", title="Provider"),
     ]
-    secret_id: Annotated[
-        str,
-        Field(
-            description="Identifier of the team secret holding the provider API key.",
-            title="Secret Id",
-        ),
-    ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of the team secret holding the provider API key.",
-            title="Secret Name",
-        ),
-    ]
     resource_name: Annotated[
         str,
         Field(
             description="Name of the Azure AI Foundry or Azure OpenAI resource.",
             title="Resource Name",
         ),
+    ]
+    auth: Annotated[
+        GridConnectionApiKeyAuth,
+        Field(description="How the connection authenticates with Microsoft Azure."),
     ]
 
 
@@ -13062,29 +13669,15 @@ class GridConnectionConfigBedrock(BaseModel):
         Literal["BEDROCK"],
         Field(description="Provider kind for Amazon Bedrock.", title="Provider"),
     ]
-    secret_id: Annotated[
-        str,
-        Field(
-            description="Identifier of the team secret holding the provider API key.",
-            title="Secret Id",
-        ),
-    ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of the team secret holding the provider API key.",
-            title="Secret Name",
-        ),
-    ]
     region: Annotated[
         str,
         Field(description="AWS Region of the Amazon Bedrock endpoint.", title="Region"),
     ]
     auth: Annotated[
         Annotated[
-            GridConnectionBedrockApiKeyAuth | GridConnectionBedrockAccessKeysAuth,
+            GridConnectionApiKeyAuth | GridConnectionAccessKeysAuth,
             Field(
-                description="How the connection's secret authenticates with Amazon Bedrock.",
+                description="How the connection authenticates with Amazon Bedrock.",
                 discriminator="method",
                 title="Auth",
             ),
@@ -13094,145 +13687,102 @@ class GridConnectionConfigBedrock(BaseModel):
     ]
 
 
-class GridConnectionConfigOpenAI(BaseModel):
-    provider: Annotated[
-        Literal["OPENAI"],
-        Field(description="Provider kind for OpenAI.", title="Provider"),
-    ]
-    secret_id: Annotated[
-        str,
-        Field(
-            description="Identifier of the team secret holding the provider API key.",
-            title="Secret Id",
-        ),
-    ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of the team secret holding the provider API key.",
-            title="Secret Name",
-        ),
-    ]
-    region: Annotated[
-        str | None,
-        Field(
-            description="OpenAI region code for regional inference. Null or `all` denotes global inference.",
-            title="Region",
-        ),
-    ] = None
-
-
-class GridConnectionConfigVertex(BaseModel):
-    provider: Annotated[
-        Literal["VERTEX"],
-        Field(description="Provider kind for Google Vertex.", title="Provider"),
-    ]
-    secret_id: Annotated[
-        str,
-        Field(
-            description="Identifier of the team secret holding the provider API key.",
-            title="Secret Id",
-        ),
-    ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of the team secret holding the provider API key.",
-            title="Secret Name",
-        ),
-    ]
-    project_id: Annotated[
-        str,
-        Field(
-            description="Google Cloud project ID or number of a project with Vertex AI enabled.",
-            title="Project Id",
-        ),
-    ]
-    location: Annotated[
-        str,
-        Field(
-            description="Google Cloud region that serves the Vertex AI models, for example `us-central1`.",
-            title="Location",
-        ),
-    ]
-
-
 class GridConnectionConfigXAI(BaseModel):
     provider: Annotated[
         Literal["XAI"], Field(description="Provider kind for xAI.", title="Provider")
     ]
+    auth: Annotated[
+        GridConnectionApiKeyAuth,
+        Field(description="How the connection authenticates with xAI."),
+    ]
+
+
+class GridConnectionOidcTrust(BaseModel):
+    issuer: Annotated[
+        str,
+        Field(
+            description="Issuer URL of Baseten's OpenID Connect tokens.", title="Issuer"
+        ),
+    ]
+    audience: Annotated[
+        str, Field(description="Audience of the tokens.", title="Audience")
+    ]
+    subject: Annotated[
+        str,
+        Field(
+            description="Subject of the tokens. Match it exactly in the provider's trust settings.",
+            title="Subject",
+        ),
+    ]
+
+
+class GridConnectionOpenAIOidcAuth(BaseModel):
+    method: Annotated[
+        Literal["OIDC"],
+        Field(
+            description="Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored.",
+            title="Method",
+        ),
+    ]
+    trust: Annotated[
+        GridConnectionOidcTrust,
+        Field(description="What the provider has to trust for the connection to work."),
+    ]
+    identity_provider_id: Annotated[
+        str,
+        Field(
+            description="ID of the OpenAI workload identity provider that trusts Baseten.",
+            title="Identity Provider Id",
+        ),
+    ]
+    service_account_id: Annotated[
+        str,
+        Field(
+            description="ID of the OpenAI service account that requests run as.",
+            title="Service Account Id",
+        ),
+    ]
+
+
+class GridConnectionServiceAccountAuth(BaseModel):
     secret_id: Annotated[
         str,
         Field(
-            description="Identifier of the team secret holding the provider API key.",
+            description="Identifier of the team secret holding the credential.",
             title="Secret Id",
         ),
     ]
     secret_name: Annotated[
         str,
         Field(
-            description="Name of the team secret holding the provider API key.",
+            description="Name of the team secret holding the credential.",
             title="Secret Name",
         ),
     ]
-
-
-class GridConnection(BaseModel):
-    id: Annotated[str, Field(description="Stable connection identifier.", title="Id")]
-    team_id: Annotated[
-        str,
+    method: Annotated[
+        Literal["SERVICE_ACCOUNT"] | str,
         Field(
-            description="Identifier of the team that owns the connection.",
-            title="Team Id",
+            description="The secret holds a base64-encoded Google Cloud service account JSON key.",
+            title="Method",
         ),
     ]
-    team_name: Annotated[
-        str,
-        Field(
-            description="Name of the team that owns the connection.", title="Team Name"
-        ),
-    ]
-    config: Annotated[
-        Annotated[
-            GridConnectionConfigAnthropic
-            | GridConnectionConfigOpenAI
-            | GridConnectionConfigXAI
-            | GridConnectionConfigVertex
-            | GridConnectionConfigBedrock
-            | GridConnectionConfigAzure,
-            Field(
-                description="Provider the connection authenticates with, and the team secret holding its API key.",
-                discriminator="provider",
-                title="Config",
-            ),
-        ]
-        | dict[str, Any],
-        Field(union_mode="left_to_right"),
-    ]
-    created_at: Annotated[
-        AwareDatetime, Field(description="Creation time, ISO 8601.", title="Created At")
-    ]
-    updated_at: Annotated[
-        AwareDatetime,
-        Field(description="Last update time, ISO 8601.", title="Updated At"),
-    ]
 
 
-class GridConnectionsResponse(BaseModel):
-    items: Annotated[
-        list[GridConnection], Field(description="Items in this page.", title="Items")
-    ]
-    pagination: Annotated[
-        PaginationResponse, Field(description="Pagination metadata for the page.")
-    ]
-
-
-class UpsertGridConnectionBedrockAccessKeysAuth(BaseModel):
+class UpsertGridConnectionAccessKeysAuth(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    secret_name: Annotated[
+        str,
+        Field(
+            description="Name of an existing secret, owned by the same team, that holds the credential.",
+            examples=["anthropic-key"],
+            min_length=1,
+            title="Secret Name",
+        ),
+    ]
     method: Annotated[
-        Literal["access_keys"],
+        Literal["ACCESS_KEYS"],
         Field(
             description='The secret holds the access keys of an IAM user, as the base64-encoded JSON object `{"AccessKeyId": "...", "SecretAccessKey": "..."}`',
             title="Method",
@@ -13240,16 +13790,52 @@ class UpsertGridConnectionBedrockAccessKeysAuth(BaseModel):
     ]
 
 
-class UpsertGridConnectionBedrockApiKeyAuth(BaseModel):
+class UpsertGridConnectionAnthropicOidcAuth(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     method: Annotated[
-        Literal["api_key"],
+        Literal["OIDC"],
         Field(
-            description="The secret holds a long-term Amazon Bedrock API key.",
+            description="Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored.",
             title="Method",
         ),
+    ]
+    organization_id: Annotated[
+        UUID,
+        Field(
+            description="ID of the Anthropic organization.",
+            examples=["00000000-0000-4000-8000-000000000001"],
+            title="Organization Id",
+        ),
+    ]
+    federation_rule_id: Annotated[
+        str,
+        Field(
+            description="ID of the Anthropic federation rule that trusts Baseten. The rule's scope must be `workspace:inference`.",
+            examples=["fdrl_abc123"],
+            pattern="^fdrl_[a-zA-Z0-9]+$",
+            title="Federation Rule Id",
+        ),
+    ]
+
+
+class UpsertGridConnectionApiKeyAuth(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    secret_name: Annotated[
+        str,
+        Field(
+            description="Name of an existing secret, owned by the same team, that holds the credential.",
+            examples=["anthropic-key"],
+            min_length=1,
+            title="Secret Name",
+        ),
+    ]
+    method: Annotated[
+        Literal["API_KEY"],
+        Field(description="The secret holds a provider API key.", title="Method"),
     ]
 
 
@@ -13261,14 +13847,17 @@ class UpsertGridConnectionConfigAnthropic(BaseModel):
         Literal["ANTHROPIC"],
         Field(description="Provider kind for Anthropic.", title="Provider"),
     ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of an existing secret, owned by the same team, that holds the provider API key.",
-            examples=["anthropic-key"],
-            min_length=1,
-            title="Secret Name",
-        ),
+    auth: Annotated[
+        Annotated[
+            UpsertGridConnectionApiKeyAuth | UpsertGridConnectionAnthropicOidcAuth,
+            Field(
+                description="How the connection authenticates with Anthropic.",
+                discriminator="method",
+                title="Auth",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
     ]
 
 
@@ -13283,15 +13872,6 @@ class UpsertGridConnectionConfigAzure(BaseModel):
             title="Provider",
         ),
     ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of an existing secret, owned by the same team, that holds the provider API key.",
-            examples=["anthropic-key"],
-            min_length=1,
-            title="Secret Name",
-        ),
-    ]
     resource_name: Annotated[
         str,
         Field(
@@ -13300,6 +13880,10 @@ class UpsertGridConnectionConfigAzure(BaseModel):
             min_length=1,
             title="Resource Name",
         ),
+    ]
+    auth: Annotated[
+        UpsertGridConnectionApiKeyAuth,
+        Field(description="How the connection authenticates with Microsoft Azure."),
     ]
 
 
@@ -13314,15 +13898,6 @@ class UpsertGridConnectionConfigBedrock(BaseModel):
             title="Provider",
         ),
     ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of an existing secret, owned by the same team, that holds the provider API key.",
-            examples=["anthropic-key"],
-            min_length=1,
-            title="Secret Name",
-        ),
-    ]
     region: Annotated[
         str,
         Field(
@@ -13334,80 +13909,15 @@ class UpsertGridConnectionConfigBedrock(BaseModel):
     ]
     auth: Annotated[
         Annotated[
-            UpsertGridConnectionBedrockApiKeyAuth
-            | UpsertGridConnectionBedrockAccessKeysAuth,
+            UpsertGridConnectionApiKeyAuth | UpsertGridConnectionAccessKeysAuth,
             Field(
-                description="How the connection's secret authenticates with Amazon Bedrock.",
+                description="How the connection authenticates with Amazon Bedrock.",
                 discriminator="method",
                 title="Auth",
             ),
         ]
         | dict[str, Any],
         Field(union_mode="left_to_right"),
-    ]
-
-
-class UpsertGridConnectionConfigOpenAI(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    provider: Annotated[
-        Literal["OPENAI"],
-        Field(description="Provider kind for OpenAI.", title="Provider"),
-    ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of an existing secret, owned by the same team, that holds the provider API key.",
-            examples=["anthropic-key"],
-            min_length=1,
-            title="Secret Name",
-        ),
-    ]
-    region: Annotated[
-        str | None,
-        Field(
-            description="OpenAI region code for regional inference, for example `us`. Null or `all` uses global inference.",
-            examples=["us"],
-            title="Region",
-        ),
-    ] = None
-
-
-class UpsertGridConnectionConfigVertex(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    provider: Annotated[
-        Literal["VERTEX"],
-        Field(description="Provider kind for Google Vertex.", title="Provider"),
-    ]
-    secret_name: Annotated[
-        str,
-        Field(
-            description="Name of an existing secret, owned by the same team, that holds the provider API key.",
-            examples=["anthropic-key"],
-            min_length=1,
-            title="Secret Name",
-        ),
-    ]
-    project_id: Annotated[
-        str,
-        Field(
-            description="Google Cloud project ID or number of a project with Vertex AI enabled.",
-            examples=["my-gcp-project"],
-            min_length=1,
-            title="Project Id",
-        ),
-    ]
-    location: Annotated[
-        str,
-        Field(
-            description="Google Cloud region that serves the Vertex AI models, for example `us-central1`.",
-            examples=["us-central1"],
-            min_length=1,
-            title="Location",
-        ),
     ]
 
 
@@ -13418,13 +13928,61 @@ class UpsertGridConnectionConfigXAI(BaseModel):
     provider: Annotated[
         Literal["XAI"], Field(description="Provider kind for xAI.", title="Provider")
     ]
+    auth: Annotated[
+        UpsertGridConnectionApiKeyAuth,
+        Field(description="How the connection authenticates with xAI."),
+    ]
+
+
+class UpsertGridConnectionOpenAIOidcAuth(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    method: Annotated[
+        Literal["OIDC"],
+        Field(
+            description="Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored.",
+            title="Method",
+        ),
+    ]
+    identity_provider_id: Annotated[
+        str,
+        Field(
+            description="ID of the OpenAI workload identity provider that trusts Baseten.",
+            examples=["idp_abc123"],
+            pattern="^\\S+$",
+            title="Identity Provider Id",
+        ),
+    ]
+    service_account_id: Annotated[
+        str,
+        Field(
+            description="ID of the OpenAI service account that requests run as.",
+            examples=["svc_acct_abc123"],
+            pattern="^\\S+$",
+            title="Service Account Id",
+        ),
+    ]
+
+
+class UpsertGridConnectionServiceAccountAuth(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
     secret_name: Annotated[
         str,
         Field(
-            description="Name of an existing secret, owned by the same team, that holds the provider API key.",
+            description="Name of an existing secret, owned by the same team, that holds the credential.",
             examples=["anthropic-key"],
             min_length=1,
             title="Secret Name",
+        ),
+    ]
+    method: Annotated[
+        Literal["SERVICE_ACCOUNT"] | str,
+        Field(
+            description="The secret holds a base64-encoded Google Cloud service account JSON key.",
+            title="Method",
         ),
     ]
 
@@ -13441,66 +13999,10 @@ class TeamId7(RootModel[str]):
     ] = None
 
 
-class CreateGridConnectionRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    team_id: Annotated[
-        TeamId7 | None,
-        Field(
-            description="Identifier of the team that owns the connection.",
-            examples=["abc1234"],
-            title="Team Id",
-        ),
-    ] = None
-    config: Annotated[
-        Annotated[
-            UpsertGridConnectionConfigAnthropic
-            | UpsertGridConnectionConfigOpenAI
-            | UpsertGridConnectionConfigXAI
-            | UpsertGridConnectionConfigVertex
-            | UpsertGridConnectionConfigBedrock
-            | UpsertGridConnectionConfigAzure,
-            Field(
-                description="Provider the connection authenticates with, and the team secret holding its API key.",
-                discriminator="provider",
-                examples=[{"provider": "ANTHROPIC", "secret_name": "anthropic-key"}],
-                title="Config",
-            ),
-        ]
-        | dict[str, Any],
-        Field(union_mode="left_to_right"),
-    ]
-
-
 class GridConnectionTombstone(BaseModel):
     id: Annotated[
         str,
         Field(description="Stable identifier of the deleted connection.", title="Id"),
-    ]
-
-
-class UpdateGridConnectionRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    config: Annotated[
-        Annotated[
-            UpsertGridConnectionConfigAnthropic
-            | UpsertGridConnectionConfigOpenAI
-            | UpsertGridConnectionConfigXAI
-            | UpsertGridConnectionConfigVertex
-            | UpsertGridConnectionConfigBedrock
-            | UpsertGridConnectionConfigAzure,
-            Field(
-                description="Complete new connection configuration, replacing the current one. The provider must match the connection and is immutable.",
-                discriminator="provider",
-                examples=[{"provider": "ANTHROPIC", "secret_name": "anthropic-key"}],
-                title="Config",
-            ),
-        ]
-        | dict[str, Any],
-        Field(union_mode="left_to_right"),
     ]
 
 
@@ -14185,6 +14687,316 @@ class SandboxProxyTarget(BaseModel):
             repr=False,
             description="Named secret values for this routing rule, referenced in headers/body via {{SECRET:name}}. Stored encrypted at rest. Write-only: never returned in API responses.",
             examples=[{"openai-key": "sk-proj-demo-not-a-valid-api-key"}],
+        ),
+    ] = None
+
+
+class CreateSandboxSnapshotRequest(BaseModel):
+    name: Annotated[
+        str | None,
+        Field(
+            description="Name of the snapshot, unique among the snapshots of the sandbox. Lowercase letters, digits and hyphens, starting and ending with a letter or digit, at most 63 characters. Defaults to the snapshot's id.",
+            examples=["before-migration"],
+            max_length=63,
+            min_length=1,
+            pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+        ),
+    ] = None
+
+
+class SandboxSnapshot(BaseModel):
+    id: Annotated[
+        str,
+        Field(
+            description="Identifier of the snapshot, unique in the team. The snapshot routes address it by this id.",
+            examples=["6f1c2b9e-4d0a-4c47-9a53-2f7e1d8b3c10"],
+        ),
+    ]
+    name: Annotated[
+        str,
+        Field(
+            description="Name of the snapshot, unique among the snapshots of its sandbox.",
+            examples=["before-migration"],
+        ),
+    ]
+    sandbox_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the sandbox the snapshot was taken from.",
+            examples=["baseten-api-review-0916"],
+        ),
+    ] = None
+    sandbox_deleted: Annotated[
+        bool | None,
+        Field(
+            description="Whether the sandbox the snapshot was taken from has since been deleted. The snapshot can still be forked.",
+            examples=[False],
+        ),
+    ] = None
+    status: Annotated[
+        Literal["READY", "PENDING", "FAILED"] | str,
+        Field(
+            description="State of the snapshot. Only a READY snapshot can be forked.",
+            examples=["READY"],
+        ),
+    ]
+    region: Annotated[
+        str | None,
+        Field(
+            description="Region the snapshot is stored in. Sandboxes forked from it run there.",
+            examples=["us-pdx-1"],
+        ),
+    ] = None
+    image: Annotated[
+        str | None,
+        Field(
+            description="Image the snapshot's sandbox ran.",
+            examples=["baseten/base-image:latest"],
+        ),
+    ] = None
+    memory: Annotated[
+        int | None,
+        Field(description="Memory of the snapshot's sandbox, in MiB.", examples=[4096]),
+    ] = None
+    created_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the snapshot was taken.",
+            examples=["2026-09-16T22:02:11Z"],
+        ),
+    ] = None
+    created_by: Annotated[
+        str | None,
+        Field(description="Who took the snapshot.", examples=["sandbox-automation"]),
+    ] = None
+
+
+class SandboxScheduleInput(BaseModel):
+    command: Annotated[
+        str,
+        Field(
+            description="Shell command to run.",
+            examples=["python train.py --epochs 10"],
+            min_length=1,
+        ),
+    ]
+    name: Annotated[
+        str | None,
+        Field(
+            description="Name of the process each run starts, suffixed with the run's id. Defaults to the schedule's id.",
+            examples=["training-job"],
+        ),
+    ] = None
+    envs: Annotated[
+        list[SandboxEnv] | None,
+        Field(
+            description='Environment variables of the process, with unique names. Every value is treated as a secret whatever secret says; it is stored encrypted and returned as "****" with secret true. On update, a variable sent back with the value "****" keeps its stored value.',
+            examples=[[{"name": "EPOCHS", "value": "10"}]],
+        ),
+    ] = None
+    working_dir: Annotated[
+        str | None,
+        Field(description="Working directory of the command.", examples=["/app"]),
+    ] = None
+    keep_alive: Annotated[
+        bool | None,
+        Field(
+            description="Keep the sandbox from going on standby while the process runs. Defaults to true.",
+            examples=[True],
+        ),
+    ] = None
+    timeout: Annotated[
+        int | None,
+        Field(
+            description="Process timeout in seconds. Defaults to 600; 0 means no timeout.",
+            examples=[3600],
+            ge=0,
+        ),
+    ] = None
+
+
+class CreateSandboxScheduleRequest(BaseModel):
+    type: Annotated[
+        Literal["CRON", "AT", "SLEEP"] | str,
+        Field(
+            description="How the schedule fires. CRON repeats on a 5-field cron expression in UTC, AT runs once at an RFC 3339 time, SLEEP runs once after a duration from now and is stored as AT.",
+            examples=["CRON"],
+        ),
+    ]
+    value: Annotated[
+        str,
+        Field(
+            description="When the schedule fires. For CRON a 5-field cron expression in UTC (0 8 * * 1-5), for AT a future RFC 3339 time (2026-07-01T09:00:00Z), for SLEEP a duration (30m, 2h, 7d).",
+            examples=["0 8 * * 1-5"],
+            min_length=1,
+        ),
+    ]
+    input: SandboxScheduleInput
+    max_executions_retained: Annotated[
+        int | None,
+        Field(
+            description="How many past executions of this schedule are kept and listed. Once reached, recording a new run deletes the oldest. It does not limit how many times the schedule runs. Defaults to 100, which suits most schedules; raise it only to keep a longer history, up to the limit of 1000. Lowering it deletes the oldest runs beyond the new value.",
+            examples=[100],
+            ge=1,
+            le=1000,
+        ),
+    ] = None
+
+
+class UpdateSandboxScheduleRequest(BaseModel):
+    type: Annotated[
+        Literal["CRON", "AT", "SLEEP"] | str | None,
+        Field(
+            description="How the schedule fires. CRON repeats on a 5-field cron expression in UTC, AT runs once at an RFC 3339 time, SLEEP runs once after a duration from now and is stored as AT.",
+            examples=["CRON"],
+        ),
+    ] = None
+    value: Annotated[
+        str | None,
+        Field(
+            description="When the schedule fires, in the format of type.",
+            examples=["0 9 * * 1-5"],
+            min_length=1,
+        ),
+    ] = None
+    input: SandboxScheduleInput | None = None
+    max_executions_retained: Annotated[
+        int | None,
+        Field(
+            description="How many past executions of this schedule are kept and listed. Once reached, recording a new run deletes the oldest. It does not limit how many times the schedule runs. Defaults to 100, which suits most schedules; raise it only to keep a longer history, up to the limit of 1000. Lowering it deletes the oldest runs beyond the new value.",
+            examples=[100],
+            ge=1,
+            le=1000,
+        ),
+    ] = None
+
+
+class SandboxSchedule(BaseModel):
+    id: Annotated[
+        str,
+        Field(
+            description="Identifier of the schedule, unique in its sandbox.",
+            examples=["schedule-0"],
+        ),
+    ]
+    sandbox_name: Annotated[
+        str,
+        Field(
+            description="Name of the sandbox the schedule runs in.",
+            examples=["baseten-api-review-0916"],
+        ),
+    ]
+    type: Annotated[
+        Literal["CRON", "AT", "SLEEP"] | str,
+        Field(
+            description="How the schedule fires. CRON repeats on a 5-field cron expression in UTC, AT runs once at an RFC 3339 time, SLEEP runs once after a duration from now and is stored as AT.",
+            examples=["CRON"],
+        ),
+    ]
+    value: Annotated[
+        str,
+        Field(
+            description="When the schedule fires, in the format of type. A SLEEP schedule reads as AT with the time it resolved to.",
+            examples=["0 8 * * 1-5"],
+        ),
+    ]
+    input: SandboxScheduleInput
+    max_executions_retained: Annotated[
+        int | None,
+        Field(
+            description="How many past executions of this schedule are kept and listed. It does not limit how many times the schedule runs. Requests accept at most 1000; a schedule set otherwise can read higher.",
+            examples=[100],
+            ge=1,
+        ),
+    ] = None
+    created_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the schedule was created.",
+            examples=["2026-09-16T22:02:11Z"],
+        ),
+    ] = None
+    updated_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the schedule was last created or changed.",
+            examples=["2026-09-18T09:30:00Z"],
+        ),
+    ] = None
+    created_by: Annotated[
+        str | None,
+        Field(
+            description="Who created the schedule. Absent for schedules created before this field existed.",
+            examples=["sandbox-automation"],
+        ),
+    ] = None
+    updated_by: Annotated[
+        str | None,
+        Field(
+            description="Who last created or changed the schedule. Absent for schedules not changed since this field existed.",
+            examples=["sandbox-automation"],
+        ),
+    ] = None
+
+
+class SandboxScheduleExecution(BaseModel):
+    id: Annotated[
+        str,
+        Field(
+            description="Identifier of the run, unique in its schedule.",
+            examples=["00000000000000000042"],
+        ),
+    ]
+    schedule_id: Annotated[
+        str, Field(description="Schedule the run belongs to.", examples=["schedule-0"])
+    ]
+    sandbox_name: Annotated[
+        str,
+        Field(
+            description="Sandbox the command ran in.",
+            examples=["baseten-api-review-0916"],
+        ),
+    ]
+    status: Annotated[
+        Literal["SUCCEEDED", "FAILED"] | str,
+        Field(
+            description="Whether the sandbox accepted the command. It does not report whether the command itself succeeded.",
+            examples=["SUCCEEDED"],
+        ),
+    ]
+    status_code: Annotated[
+        int | None,
+        Field(
+            description="HTTP status the sandbox answered when the command was submitted, 0 when it could not be reached.",
+            examples=[200],
+        ),
+    ] = None
+    executed_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the command was submitted.",
+            examples=["2026-09-17T08:00:00Z"],
+        ),
+    ] = None
+    process_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the process the run started, to read its logs.",
+            examples=["training-job-42"],
+        ),
+    ] = None
+    error: Annotated[
+        str | None,
+        Field(
+            description="Why the command was not accepted. Absent when it was.",
+            examples=["The sandbox did not accept the scheduled command (HTTP 404)"],
+        ),
+    ] = None
+    timeout: Annotated[
+        int | None,
+        Field(
+            description="Process timeout of the run in seconds, 0 for none.",
+            examples=[3600],
         ),
     ] = None
 
@@ -16609,6 +17421,42 @@ class ListVolumesResponse(BaseModel):
     ]
 
 
+class SecretDeploymentUsage(BaseModel):
+    active: Annotated[
+        bool,
+        Field(
+            description="Whether this workload is building or running now.",
+            title="Active",
+        ),
+    ]
+    last_active_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Last time this workload built or ran with the secret, in ISO 8601 format. The current time while it is building or running. Null when no usage is recorded.",
+            title="Last Active At",
+        ),
+    ] = None
+    workload_type: Annotated[Literal["DEPLOYMENT"] | str, Field(title="Workload Type")]
+    deployment: SecretDeployment
+
+
+class SecretUsages(BaseModel):
+    items: Annotated[
+        list[SecretDeploymentUsage],
+        Field(description="Items in this page.", title="Items"),
+    ]
+    pagination: Annotated[
+        PaginationResponse, Field(description="Pagination metadata for the page.")
+    ]
+    total_count: Annotated[
+        int,
+        Field(
+            description="Number of workloads that import the secret, in all pages.",
+            title="Total Count",
+        ),
+    ]
+
+
 class EnvironmentGroupManageAccess(BaseModel):
     is_restricted: Annotated[
         bool,
@@ -16912,6 +17760,172 @@ class AuditLogEventIdentityProviderCreated(BaseModel):
     ] = None
 
 
+class AuditLogEventLoopsRunCreated(BaseModel):
+    loops_run_id: Annotated[
+        str, Field(description="ID of the Loops run.", title="Loops Run Id")
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    base_model: Annotated[
+        str, Field(description="Base model the run trains.", title="Base Model")
+    ]
+    scope: Annotated[
+        Literal["DEDICATED", "SERVERLESS"] | str | None,
+        Field(description="Dedicated or serverless, if the run has a scope."),
+    ] = None
+    event_type: Annotated[Literal["LOOPS_RUN_CREATED"], Field(title="Event Type")]
+
+
+class AuditLogEventLoopsRunDeactivated(BaseModel):
+    loops_run_id: Annotated[
+        str, Field(description="ID of the Loops run.", title="Loops Run Id")
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    base_model: Annotated[
+        str, Field(description="Base model the run trains.", title="Base Model")
+    ]
+    scope: Annotated[
+        Literal["DEDICATED", "SERVERLESS"] | str | None,
+        Field(description="Dedicated or serverless, if the run has a scope."),
+    ] = None
+    event_type: Annotated[Literal["LOOPS_RUN_DEACTIVATED"], Field(title="Event Type")]
+    reason: Annotated[
+        Literal["IDLE", "FAILED", "PREEMPTED", "REPLACED_BY_NEW_RUN", "MODEL_RETIRED"]
+        | str
+        | None,
+        Field(
+            description="What caused it: idle, failed, failed to start, preempted, replaced by a newer run on the same deployment, or the serverless model it used was retired. Null when someone deactivated it directly or the cause isn't recorded; the actor says who."
+        ),
+    ] = None
+
+
+class AuditLogEventLoopsRunDeleted(BaseModel):
+    loops_run_id: Annotated[
+        str, Field(description="ID of the Loops run.", title="Loops Run Id")
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    base_model: Annotated[
+        str, Field(description="Base model the run trains.", title="Base Model")
+    ]
+    scope: Annotated[
+        Literal["DEDICATED", "SERVERLESS"] | str | None,
+        Field(description="Dedicated or serverless, if the run has a scope."),
+    ] = None
+    event_type: Annotated[Literal["LOOPS_RUN_DELETED"], Field(title="Event Type")]
+    deleted_checkpoint_count: Annotated[
+        int,
+        Field(
+            description="How many of the run's checkpoints were deleted with it.",
+            title="Deleted Checkpoint Count",
+        ),
+    ]
+
+
+class AuditLogEventLoopsRunRenamed(BaseModel):
+    loops_run_id: Annotated[
+        str, Field(description="ID of the Loops run.", title="Loops Run Id")
+    ]
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    base_model: Annotated[
+        str, Field(description="Base model the run trains.", title="Base Model")
+    ]
+    scope: Annotated[
+        Literal["DEDICATED", "SERVERLESS"] | str | None,
+        Field(description="Dedicated or serverless, if the run has a scope."),
+    ] = None
+    event_type: Annotated[Literal["LOOPS_RUN_RENAMED"], Field(title="Event Type")]
+    previous_loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the Loops run before the change.",
+            title="Previous Loops Run Name",
+        ),
+    ] = None
+
+
+class AuditLogEventLoopsSamplerCreated(BaseModel):
+    loops_sampler_id: Annotated[
+        str, Field(description="ID of the Loops sampler.", title="Loops Sampler Id")
+    ]
+    base_model: Annotated[
+        str, Field(description="Base model the sampler serves.", title="Base Model")
+    ]
+    scope: Annotated[
+        Literal["DEDICATED", "SERVERLESS"] | str | None,
+        Field(description="Dedicated or serverless, if the sampler has a scope."),
+    ] = None
+    loops_run_id: Annotated[
+        str | None,
+        Field(
+            description="ID of the Loops run it samples from; null if standalone.",
+            title="Loops Run Id",
+        ),
+    ] = None
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of that Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    event_type: Annotated[Literal["LOOPS_SAMPLER_CREATED"], Field(title="Event Type")]
+
+
+class AuditLogEventLoopsSamplerDeactivated(BaseModel):
+    loops_sampler_id: Annotated[
+        str, Field(description="ID of the Loops sampler.", title="Loops Sampler Id")
+    ]
+    base_model: Annotated[
+        str, Field(description="Base model the sampler serves.", title="Base Model")
+    ]
+    scope: Annotated[
+        Literal["DEDICATED", "SERVERLESS"] | str | None,
+        Field(description="Dedicated or serverless, if the sampler has a scope."),
+    ] = None
+    loops_run_id: Annotated[
+        str | None,
+        Field(
+            description="ID of the Loops run it samples from; null if standalone.",
+            title="Loops Run Id",
+        ),
+    ] = None
+    loops_run_name: Annotated[
+        str | None,
+        Field(
+            description="Name of that Loops run, if it has one.", title="Loops Run Name"
+        ),
+    ] = None
+    event_type: Annotated[
+        Literal["LOOPS_SAMPLER_DEACTIVATED"], Field(title="Event Type")
+    ]
+    reason: Annotated[
+        Literal["IDLE", "FAILED", "PREEMPTED", "REPLACED_BY_NEW_RUN", "MODEL_RETIRED"]
+        | str
+        | None,
+        Field(
+            description="What caused it: idle, failed, failed to start, preempted, replaced by a newer run on the same deployment, or the serverless model it used was retired. Null when someone deactivated it directly or the cause isn't recorded; the actor says who."
+        ),
+    ] = None
+
+
 class AuditLogEventModelDeployed(BaseModel):
     event_type: Annotated[Literal["MODEL_DEPLOYED"], Field(title="Event Type")]
     model_id: Annotated[str, Field(title="Model Id")]
@@ -17078,6 +18092,13 @@ class AuditLogEventTrainingJobDeleted(BaseModel):
             description="What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
         ),
     ] = None
+    deleted_checkpoint_count: Annotated[
+        int | None,
+        Field(
+            description="How many checkpoints were deleted with the job. Empty on older entries.",
+            title="Deleted Checkpoint Count",
+        ),
+    ] = None
 
 
 class AuditLogEventTrainingJobStopped(BaseModel):
@@ -17114,6 +18135,55 @@ class AuditLogEventTrainingJobStopped(BaseModel):
     ] = None
 
 
+class AuditLogEventTrainingJobUpdated(BaseModel):
+    training_project_id: Annotated[
+        str,
+        Field(description="ID of the training project.", title="Training Project Id"),
+    ]
+    training_project_name: Annotated[
+        str,
+        Field(
+            description="Name of the training project.", title="Training Project Name"
+        ),
+    ]
+    training_job_id: Annotated[
+        str, Field(description="ID of the training job.", title="Training Job Id")
+    ]
+    training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job, if it has one.",
+            title="Training Job Name",
+        ),
+    ] = None
+    event_type: Annotated[Literal["TRAINING_JOB_UPDATED"], Field(title="Event Type")]
+    priority: Annotated[
+        int | None,
+        Field(description="Queue priority after the change.", title="Priority"),
+    ] = None
+    previous_priority: Annotated[
+        int | None,
+        Field(
+            description="Queue priority before the change.", title="Previous Priority"
+        ),
+    ] = None
+    availability_model: Annotated[
+        Literal["standard", "spot"] | str | None,
+        Field(description="Capacity type after the change."),
+    ] = None
+    previous_availability_model: Annotated[
+        Literal["standard", "spot"] | str | None,
+        Field(description="Capacity type before the change."),
+    ] = None
+    previous_training_job_name: Annotated[
+        str | None,
+        Field(
+            description="Name of the training job before the change.",
+            title="Previous Training Job Name",
+        ),
+    ] = None
+
+
 class AuditLogEventTrainingProjectDeleted(BaseModel):
     training_project_id: Annotated[
         str,
@@ -17136,6 +18206,13 @@ class AuditLogEventTrainingProjectDeleted(BaseModel):
         | None,
         Field(
             description="What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who."
+        ),
+    ] = None
+    deleted_checkpoint_count: Annotated[
+        int | None,
+        Field(
+            description="How many checkpoints were deleted with the project's jobs. Empty on older entries.",
+            title="Deleted Checkpoint Count",
         ),
     ] = None
 
@@ -20747,6 +21824,279 @@ class GridTeamUserSettingsList(BaseModel):
     ]
 
 
+class GridConnectionAnthropicOidcAuth(BaseModel):
+    method: Annotated[
+        Literal["OIDC"],
+        Field(
+            description="Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored.",
+            title="Method",
+        ),
+    ]
+    trust: Annotated[
+        GridConnectionOidcTrust,
+        Field(description="What the provider has to trust for the connection to work."),
+    ]
+    organization_id: Annotated[
+        UUID,
+        Field(description="ID of the Anthropic organization.", title="Organization Id"),
+    ]
+    federation_rule_id: Annotated[
+        str,
+        Field(
+            description="ID of the Anthropic federation rule that trusts Baseten.",
+            title="Federation Rule Id",
+        ),
+    ]
+
+
+class GridConnectionConfigAnthropic(BaseModel):
+    provider: Annotated[
+        Literal["ANTHROPIC"],
+        Field(description="Provider kind for Anthropic.", title="Provider"),
+    ]
+    auth: Annotated[
+        Annotated[
+            GridConnectionApiKeyAuth | GridConnectionAnthropicOidcAuth,
+            Field(
+                description="How the connection authenticates with Anthropic.",
+                discriminator="method",
+                title="Auth",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
+class GridConnectionConfigOpenAI(BaseModel):
+    provider: Annotated[
+        Literal["OPENAI"],
+        Field(description="Provider kind for OpenAI.", title="Provider"),
+    ]
+    region: Annotated[
+        str | None,
+        Field(
+            description="OpenAI region code for regional inference. Null or `all` denotes global inference.",
+            title="Region",
+        ),
+    ] = None
+    auth: Annotated[
+        Annotated[
+            GridConnectionApiKeyAuth | GridConnectionOpenAIOidcAuth,
+            Field(
+                description="How the connection authenticates with OpenAI.",
+                discriminator="method",
+                title="Auth",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
+class GridConnectionConfigVertex(BaseModel):
+    provider: Annotated[
+        Literal["VERTEX"],
+        Field(description="Provider kind for Google Vertex.", title="Provider"),
+    ]
+    project_id: Annotated[
+        str,
+        Field(
+            description="Google Cloud project ID or number of a project with Vertex AI enabled.",
+            title="Project Id",
+        ),
+    ]
+    location: Annotated[
+        str,
+        Field(
+            description="Google Cloud region that serves the Vertex AI models, for example `us-central1`.",
+            title="Location",
+        ),
+    ]
+    auth: Annotated[
+        GridConnectionServiceAccountAuth,
+        Field(description="How the connection authenticates with Google Vertex."),
+    ]
+
+
+class GridConnection(BaseModel):
+    id: Annotated[str, Field(description="Stable connection identifier.", title="Id")]
+    team_id: Annotated[
+        str,
+        Field(
+            description="Identifier of the team that owns the connection.",
+            title="Team Id",
+        ),
+    ]
+    team_name: Annotated[
+        str,
+        Field(
+            description="Name of the team that owns the connection.", title="Team Name"
+        ),
+    ]
+    config: Annotated[
+        Annotated[
+            GridConnectionConfigAnthropic
+            | GridConnectionConfigOpenAI
+            | GridConnectionConfigXAI
+            | GridConnectionConfigVertex
+            | GridConnectionConfigBedrock
+            | GridConnectionConfigAzure,
+            Field(
+                description="Provider the connection authenticates with, and how it authenticates.",
+                discriminator="provider",
+                title="Config",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+    created_at: Annotated[
+        AwareDatetime, Field(description="Creation time, ISO 8601.", title="Created At")
+    ]
+    updated_at: Annotated[
+        AwareDatetime,
+        Field(description="Last update time, ISO 8601.", title="Updated At"),
+    ]
+
+
+class GridConnectionsResponse(BaseModel):
+    items: Annotated[
+        list[GridConnection], Field(description="Items in this page.", title="Items")
+    ]
+    pagination: Annotated[
+        PaginationResponse, Field(description="Pagination metadata for the page.")
+    ]
+
+
+class UpsertGridConnectionConfigOpenAI(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    provider: Annotated[
+        Literal["OPENAI"],
+        Field(description="Provider kind for OpenAI.", title="Provider"),
+    ]
+    region: Annotated[
+        str | None,
+        Field(
+            description="OpenAI region code for regional inference, for example `us`. Null or `all` uses global inference.",
+            examples=["us"],
+            title="Region",
+        ),
+    ] = None
+    auth: Annotated[
+        Annotated[
+            UpsertGridConnectionApiKeyAuth | UpsertGridConnectionOpenAIOidcAuth,
+            Field(
+                description="How the connection authenticates with OpenAI.",
+                discriminator="method",
+                title="Auth",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
+class UpsertGridConnectionConfigVertex(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    provider: Annotated[
+        Literal["VERTEX"],
+        Field(description="Provider kind for Google Vertex.", title="Provider"),
+    ]
+    project_id: Annotated[
+        str,
+        Field(
+            description="Google Cloud project ID or number of a project with Vertex AI enabled.",
+            examples=["my-gcp-project"],
+            min_length=1,
+            title="Project Id",
+        ),
+    ]
+    location: Annotated[
+        str,
+        Field(
+            description="Google Cloud region that serves the Vertex AI models, for example `us-central1`.",
+            examples=["us-central1"],
+            min_length=1,
+            title="Location",
+        ),
+    ]
+    auth: Annotated[
+        UpsertGridConnectionServiceAccountAuth,
+        Field(description="How the connection authenticates with Google Vertex."),
+    ]
+
+
+class CreateGridConnectionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    team_id: Annotated[
+        TeamId7 | None,
+        Field(
+            description="Identifier of the team that owns the connection.",
+            examples=["abc1234"],
+            title="Team Id",
+        ),
+    ] = None
+    config: Annotated[
+        Annotated[
+            UpsertGridConnectionConfigAnthropic
+            | UpsertGridConnectionConfigOpenAI
+            | UpsertGridConnectionConfigXAI
+            | UpsertGridConnectionConfigVertex
+            | UpsertGridConnectionConfigBedrock
+            | UpsertGridConnectionConfigAzure,
+            Field(
+                description="Provider the connection authenticates with, and how it authenticates.",
+                discriminator="provider",
+                examples=[
+                    {
+                        "auth": {"method": "API_KEY", "secret_name": "anthropic-key"},
+                        "provider": "ANTHROPIC",
+                    }
+                ],
+                title="Config",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
+class UpdateGridConnectionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    config: Annotated[
+        Annotated[
+            UpsertGridConnectionConfigAnthropic
+            | UpsertGridConnectionConfigOpenAI
+            | UpsertGridConnectionConfigXAI
+            | UpsertGridConnectionConfigVertex
+            | UpsertGridConnectionConfigBedrock
+            | UpsertGridConnectionConfigAzure,
+            Field(
+                description="Complete new connection configuration, replacing the current one. The provider must match the connection and is immutable.",
+                discriminator="provider",
+                examples=[
+                    {
+                        "auth": {"method": "API_KEY", "secret_name": "anthropic-key"},
+                        "provider": "ANTHROPIC",
+                    }
+                ],
+                title="Config",
+            ),
+        ]
+        | dict[str, Any],
+        Field(union_mode="left_to_right"),
+    ]
+
+
 class EndpointTarget(BaseModel):
     provider: Annotated[
         Literal[
@@ -21022,6 +22372,27 @@ class SandboxProxyConfig(BaseModel):
             ],
         ),
     ] = None
+
+
+class ListSandboxSnapshotsResponse(BaseModel):
+    items: Annotated[
+        list[SandboxSnapshot], Field(description="Snapshots on this page.")
+    ]
+    pagination: SandboxApiPagination
+
+
+class ListSandboxSchedulesResponse(BaseModel):
+    items: Annotated[
+        list[SandboxSchedule], Field(description="Schedules on this page.")
+    ]
+    pagination: SandboxApiPagination
+
+
+class ListSandboxScheduleExecutionsResponse(BaseModel):
+    items: Annotated[
+        list[SandboxScheduleExecution], Field(description="Executions on this page.")
+    ]
+    pagination: SandboxApiPagination
 
 
 class ListSandboxImagesResponse(BaseModel):
@@ -21839,14 +23210,14 @@ class EffectiveAccess(BaseModel):
     assignments: Annotated[
         list[AccessAssignment],
         Field(
-            description="Every role held: assigned to the user or service account, or to a directory group it is in, or held through organization or team membership",
+            description="Roles in the visible scope, including direct assignments, directory group assignments and roles held through organization or team membership",
             title="Assignments",
         ),
     ]
     permissions: Annotated[
         list[EffectiveAccessPermission] | None,
         Field(
-            description="Every permission held, and where. Null until fine-grained authorization decides your organization's requests.",
+            description="Effective permissions in the visible scope. Null until fine-grained authorization decides your organization's requests.",
             title="Permissions",
         ),
     ]
@@ -22367,6 +23738,73 @@ class UpdateSandboxRequest(BaseModel):
     ] = None
 
 
+class ForkSandboxRequest(BaseModel):
+    name: Annotated[
+        str,
+        Field(
+            description="Unique name of the new sandbox. Must differ from the source sandbox's name. Names belonging to failed or terminated sandboxes can be reused; an active sandbox reserves its name.",
+            examples=["baseten-api-review-0916-fork"],
+            min_length=1,
+        ),
+    ]
+    envs: Annotated[
+        list[SandboxEnv] | None,
+        Field(
+            description="Environment variables added on top of the source's. A variable the source already has takes this value in the fork; every other variable of the source is kept.",
+            examples=[[{"name": "NODE_ENV", "secret": False, "value": "staging"}]],
+        ),
+    ] = None
+    labels: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Labels of the new sandbox. The source's labels are not copied.",
+            examples=[{"env": "staging", "project": "api-review"}],
+        ),
+    ] = None
+    lifecycle: Annotated[
+        SandboxLifecycle | None,
+        Field(
+            description="Lifecycle of the new sandbox, replacing the source's. When omitted, the fork keeps the source's lifecycle.",
+            examples=[
+                {
+                    "expiration_policies": [
+                        {"action": "DELETE", "type": "TTL_IDLE", "value": "1h"}
+                    ]
+                }
+            ],
+        ),
+    ] = None
+
+
+class ForkSandboxSnapshotRequest(BaseModel):
+    name: Annotated[
+        str,
+        Field(
+            description="Unique name of the new sandbox. Names belonging to failed or terminated sandboxes can be reused; an active sandbox reserves its name.",
+            examples=["api-review-forked"],
+            min_length=1,
+        ),
+    ]
+    envs: Annotated[
+        list[SandboxEnv] | None,
+        Field(
+            description="Environment variables added on top of the snapshot sandbox's. A variable it already has takes this value; every other one is kept."
+        ),
+    ] = None
+    labels: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Labels of the new sandbox. The snapshot sandbox's labels are not copied."
+        ),
+    ] = None
+    lifecycle: Annotated[
+        SandboxLifecycle | None,
+        Field(
+            description="Lifecycle of the new sandbox. When omitted, the new sandbox keeps the lifecycle of the snapshot's sandbox while that sandbox exists, and the default lifecycle otherwise."
+        ),
+    ] = None
+
+
 class Sandbox(SandboxConfiguration):
     name: Annotated[
         str,
@@ -22607,8 +24045,22 @@ class AuditLogEntry(BaseModel):
             "TRAINING_JOB_CREATED",
             "TRAINING_JOB_STOPPED",
             "TRAINING_JOB_DELETED",
+            "TRAINING_JOB_UPDATED",
+            "TRAINING_JOB_ARTIFACTS_DOWNLOADED",
+            "TRAINING_JOB_INTERACTIVE_SESSION_STARTED",
             "TRAINING_JOB_CHECKPOINT_TTL_UPDATED",
             "LOOPS_CHECKPOINT_TTL_UPDATED",
+            "TRAINING_JOB_CHECKPOINT_DELETED",
+            "LOOPS_CHECKPOINT_DELETED",
+            "TRAINING_JOB_CHECKPOINT_DEPLOYED",
+            "LOOPS_CHECKPOINT_DEPLOYED",
+            "LOOPS_RUN_CREATED",
+            "LOOPS_RUN_DEACTIVATED",
+            "LOOPS_SAMPLER_CREATED",
+            "LOOPS_SAMPLER_DEACTIVATED",
+            "LOOPS_RUN_RENAMED",
+            "LOOPS_RUN_DELETED",
+            "TEAM_TRAINING_GPU_CAPACITY_UPDATED",
             "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED",
             "TELEMETRY_EXPORT_CREATED",
             "TELEMETRY_EXPORT_UPDATED",
@@ -22718,8 +24170,22 @@ class AuditLogEntry(BaseModel):
             | AuditLogEventTrainingJobCreated
             | AuditLogEventTrainingJobStopped
             | AuditLogEventTrainingJobDeleted
+            | AuditLogEventTrainingJobUpdated
+            | AuditLogEventTrainingJobArtifactsDownloaded
+            | AuditLogEventTrainingJobInteractiveSessionStarted
             | AuditLogEventTrainingJobCheckpointTtlUpdated
             | AuditLogEventLoopsCheckpointTtlUpdated
+            | AuditLogEventTrainingJobCheckpointDeleted
+            | AuditLogEventLoopsCheckpointDeleted
+            | AuditLogEventTrainingJobCheckpointDeployed
+            | AuditLogEventLoopsCheckpointDeployed
+            | AuditLogEventLoopsRunCreated
+            | AuditLogEventLoopsRunDeactivated
+            | AuditLogEventLoopsSamplerCreated
+            | AuditLogEventLoopsSamplerDeactivated
+            | AuditLogEventLoopsRunRenamed
+            | AuditLogEventLoopsRunDeleted
+            | AuditLogEventTeamTrainingGpuCapacityUpdated
             | AuditLogEventOrganizationCheckpointTtlPolicyUpdated
             | AuditLogEventTelemetryExportCreated
             | AuditLogEventTelemetryExportUpdated
