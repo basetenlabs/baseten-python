@@ -19,7 +19,10 @@ from baseten.sandbox import (
     AsyncSandboxFileSystem,
     AsyncSandboxPreviews,
     AsyncSandboxProcess,
+    AsyncSandboxSchedules,
+    AsyncSandboxSnapshots,
     AsyncSandboxStream,
+    AsyncSnapshotClient,
     AsyncVolumeClient,
     ImageCleanupProgress,
     ImageCleanupResult,
@@ -58,8 +61,15 @@ from baseten.sandbox import (
     SandboxProcess,
     SandboxProcessInfo,
     SandboxProcessLogs,
+    SandboxScheduleExecutionInfo,
+    SandboxScheduleInfo,
+    SandboxScheduleInput,
+    SandboxSchedules,
+    SandboxSnapshots,
     SandboxStream,
     SandboxVolumeMount,
+    SnapshotClient,
+    SnapshotInfo,
     VolumeClient,
     VolumeInfo,
 )
@@ -80,6 +90,9 @@ _SYNC_IN_ASYNC = {(AsyncSandboxClient, "sandbox_from_url")}
         (SandboxDrives, AsyncSandboxDrives),
         (ImageClient, AsyncImageClient),
         (VolumeClient, AsyncVolumeClient),
+        (SnapshotClient, AsyncSnapshotClient),
+        (SandboxSnapshots, AsyncSandboxSnapshots),
+        (SandboxSchedules, AsyncSandboxSchedules),
         (SandboxStream, AsyncSandboxStream),
     ],
 )
@@ -154,6 +167,12 @@ _DRIVE_MOUNT_ID_MAPS = {
 
 _POLICY_RENAMES = {"value": "after"}
 _POLICY_TYPE = {"type": "set by which policy class is used"}
+
+# Each fork call takes exactly one of these, as the request's path.
+_FORK_SOURCES = {"source_name", "snapshot_id"}
+
+# A schedule's type and value are one trigger object.
+_SCHEDULE_TRIGGER = {"type": "trigger", "value": "trigger"}
 
 # A field the server adds fails here until it is mapped or listed.
 _PARITY = {
@@ -369,6 +388,63 @@ _PARITY = {
         ours=_kwargs(VolumeClient.list),
         generated=baseten.client.managementapi.ListSandboxVolumesParams,
         renamed={"limit": "page_size", "q": "query", "status": "statuses"},
+        generated_only={
+            "team_id": "the client's team",
+            "cursor": "paged internally",
+        },
+    ),
+    "SnapshotInfo": _Parity(
+        ours=_dataclass_fields(SnapshotInfo),
+        generated=baseten.client.managementapi.SandboxSnapshot,
+    ),
+    "SandboxSnapshots.create": _Parity(
+        ours=_kwargs(SandboxSnapshots.create),
+        generated=baseten.client.managementapi.CreateSandboxSnapshotRequest,
+    ),
+    "SnapshotClient.list": _Parity(
+        ours=_kwargs(SnapshotClient.list),
+        generated=baseten.client.managementapi.ListSandboxSnapshotsParams,
+        renamed={"limit": "page_size"},
+        generated_only={
+            "team_id": "the client's team",
+            "cursor": "paged internally",
+        },
+    ),
+    "SandboxClient.fork": _Parity(
+        ours=_kwargs(SandboxClient.fork) - _FORK_SOURCES,
+        generated=baseten.client.managementapi.ForkSandboxRequest,
+    ),
+    "SandboxClient.fork from a snapshot": _Parity(
+        ours=_kwargs(SandboxClient.fork) - _FORK_SOURCES,
+        generated=baseten.client.managementapi.ForkSandboxSnapshotRequest,
+    ),
+    "SandboxScheduleInfo": _Parity(
+        ours=_dataclass_fields(SandboxScheduleInfo),
+        generated=baseten.client.managementapi.SandboxSchedule,
+        renamed=_SCHEDULE_TRIGGER,
+    ),
+    "SandboxScheduleInput": _Parity(
+        ours=_dataclass_fields(SandboxScheduleInput),
+        generated=baseten.client.managementapi.SandboxScheduleInput,
+    ),
+    "SandboxScheduleExecutionInfo": _Parity(
+        ours=_dataclass_fields(SandboxScheduleExecutionInfo),
+        generated=baseten.client.managementapi.SandboxScheduleExecution,
+    ),
+    "SandboxSchedules.create": _Parity(
+        ours=_kwargs(SandboxSchedules.create),
+        generated=baseten.client.managementapi.CreateSandboxScheduleRequest,
+        renamed=_SCHEDULE_TRIGGER,
+    ),
+    "SandboxSchedules.update": _Parity(
+        ours=_kwargs(SandboxSchedules.update) - {"id"},
+        generated=baseten.client.managementapi.UpdateSandboxScheduleRequest,
+        renamed=_SCHEDULE_TRIGGER,
+    ),
+    "SandboxSchedules.list_executions": _Parity(
+        ours=_kwargs(SandboxSchedules.list_executions),
+        generated=baseten.client.managementapi.ListSandboxScheduleExecutionsParams,
+        renamed={"limit": "page_size"},
         generated_only={
             "team_id": "the client's team",
             "cursor": "paged internally",

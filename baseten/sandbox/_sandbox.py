@@ -6,6 +6,8 @@ from baseten.sandbox._drives import AsyncSandboxDrives, SandboxDrives
 from baseten.sandbox._fs import AsyncSandboxFileSystem, SandboxFileSystem
 from baseten.sandbox._previews import AsyncSandboxPreviews, SandboxPreviews
 from baseten.sandbox._process import AsyncSandboxProcess, SandboxProcess
+from baseten.sandbox._schedules import AsyncSandboxSchedules, SandboxSchedules
+from baseten.sandbox._snapshots import AsyncSandboxSnapshots, SandboxSnapshots
 
 
 class Sandbox:
@@ -25,6 +27,8 @@ class Sandbox:
         self._fs = SandboxFileSystem(context, self._process)
         self._previews = SandboxPreviews(context)
         self._drives = SandboxDrives(context)
+        self._snapshots = SandboxSnapshots(context)
+        self._schedules = SandboxSchedules(context)
 
     @property
     def name(self) -> str:
@@ -61,6 +65,25 @@ class Sandbox:
         return self._drives
 
     @property
+    def snapshots(self) -> SandboxSnapshots:
+        """Snapshots of the sandbox's memory and filesystem.
+
+        Restore the sandbox from one in place, or fork new sandboxes from one
+        with :meth:`SandboxClient.fork`. Every call fails on a sandbox from
+        :meth:`SandboxClient.sandbox_from_url`, which has no name.
+        """
+        return self._snapshots
+
+    @property
+    def schedules(self) -> SandboxSchedules:
+        """Commands the platform runs in the sandbox on a schedule.
+
+        Every call fails on a sandbox from
+        :meth:`SandboxClient.sandbox_from_url`, which has no name.
+        """
+        return self._schedules
+
+    @property
     def raw_api(self) -> baseten.client.sandboxapi.ApiClient:
         """The generated client for this sandbox's execution API, authenticated.
 
@@ -88,6 +111,8 @@ class AsyncSandbox:
         self._fs = AsyncSandboxFileSystem(context, self._process)
         self._previews = AsyncSandboxPreviews(context)
         self._drives = AsyncSandboxDrives(context)
+        self._snapshots = AsyncSandboxSnapshots(context)
+        self._schedules = AsyncSandboxSchedules(context)
 
     @property
     def name(self) -> str:
@@ -122,6 +147,25 @@ class AsyncSandbox:
     def drives(self) -> AsyncSandboxDrives:
         """Drives mounted in the sandbox."""
         return self._drives
+
+    @property
+    def snapshots(self) -> AsyncSandboxSnapshots:
+        """Snapshots of the sandbox's memory and filesystem.
+
+        Restore the sandbox from one in place, or fork new sandboxes from one
+        with :meth:`AsyncSandboxClient.fork`. Every call fails on a sandbox from
+        :meth:`AsyncSandboxClient.sandbox_from_url`, which has no name.
+        """
+        return self._snapshots
+
+    @property
+    def schedules(self) -> AsyncSandboxSchedules:
+        """Commands the platform runs in the sandbox on a schedule.
+
+        Every call fails on a sandbox from
+        :meth:`AsyncSandboxClient.sandbox_from_url`, which has no name.
+        """
+        return self._schedules
 
     @property
     def raw_api(self) -> baseten.client.sandboxapi.AsyncApiClient:

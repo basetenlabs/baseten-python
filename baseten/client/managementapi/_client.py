@@ -24,6 +24,7 @@ from ._models import (
     APIKey,
     APIKeys,
     APIKeyTombstone,
+    ArchiveSandboxParams,
     CancelPromotionResponse,
     Chain,
     ChainDeployment,
@@ -67,12 +68,16 @@ from ._models import (
     CreateLoopsTrainerRequest,
     CreateModelDeploymentRequest,
     CreateModelRequest,
+    CreateSandboxInstanceSnapshotParams,
     CreateSandboxParams,
     CreateSandboxPreviewParams,
     CreateSandboxPreviewRequest,
     CreateSandboxPreviewTokenParams,
     CreateSandboxPreviewTokenRequest,
     CreateSandboxRequest,
+    CreateSandboxScheduleParams,
+    CreateSandboxScheduleRequest,
+    CreateSandboxSnapshotRequest,
     CreateSandboxVolumeParams,
     CreateSandboxVolumeRequest,
     CreateServiceAccountRequest,
@@ -97,9 +102,12 @@ from ._models import (
     DeleteImageParams,
     DeleteImageTagParams,
     DeleteLoopsRunResponse,
+    DeleteSandboxInstanceSnapshotParams,
     DeleteSandboxParams,
     DeleteSandboxPreviewParams,
     DeleteSandboxPreviewTokenParams,
+    DeleteSandboxScheduleParams,
+    DeleteSandboxSnapshotParams,
     DeleteSandboxVolumeParams,
     DeleteVolumeRequest,
     DeleteVolumeResponse,
@@ -128,6 +136,10 @@ from ._models import (
     Environments,
     EnvironmentTombstone,
     ExploreMetadataResponse,
+    ForkSandboxParams,
+    ForkSandboxRequest,
+    ForkSandboxSnapshotParams,
+    ForkSandboxSnapshotRequest,
     GatewayEventsResponse,
     GatewayKeyInfo,
     GetAccessAssignmentsParams,
@@ -200,7 +212,10 @@ from ._models import (
     GetSandboxMetricsParams,
     GetSandboxParams,
     GetSandboxPreviewParams,
+    GetSandboxScheduleParams,
+    GetSandboxSnapshotParams,
     GetSandboxVolumeParams,
+    GetSecretsUsagesParams,
     GetServiceAccountsParams,
     GetTeamsLoopsRunsParams,
     GetTeamsLoopsSamplersParams,
@@ -270,11 +285,18 @@ from ._models import (
     ListSandboxesResponse,
     ListSandboxImagesResponse,
     ListSandboxImageTagsResponse,
+    ListSandboxInstanceSnapshotsParams,
     ListSandboxLibraryImagesResponse,
     ListSandboxPreviewsParams,
     ListSandboxPreviewsResponse,
     ListSandboxPreviewTokensParams,
     ListSandboxPreviewTokensResponse,
+    ListSandboxScheduleExecutionsParams,
+    ListSandboxScheduleExecutionsResponse,
+    ListSandboxSchedulesParams,
+    ListSandboxSchedulesResponse,
+    ListSandboxSnapshotsParams,
+    ListSandboxSnapshotsResponse,
     ListSandboxVolumesParams,
     ListSandboxVolumesResponse,
     ListTrainingJobsResponse,
@@ -318,6 +340,7 @@ from ._models import (
     RegisterAPIKeyRequest,
     RegisterAPIKeyResponse,
     RequestBackpressureSettings,
+    RestoreSandboxInstanceSnapshotParams,
     RestoreVolumeVersionRequest,
     RestoreVolumeVersionResponse,
     RetryDeploymentResponse,
@@ -328,12 +351,15 @@ from ._models import (
     SandboxMetrics,
     SandboxPreview,
     SandboxPreviewToken,
+    SandboxSchedule,
+    SandboxSnapshot,
     SandboxVolume,
     SearchTrainingJobsRequest,
     SearchTrainingJobsResponse,
     Secret,
     Secrets,
     SecretTombstone,
+    SecretUsages,
     ServiceAccount,
     ServiceAccounts,
     SetLoopsCheckpointTtlRequest,
@@ -369,6 +395,7 @@ from ._models import (
     TrainingJobCheckpointTombstone,
     TrainingJobTombstone,
     TrainingProjectTombstone,
+    UnarchiveSandboxParams,
     UpdateAccessRoleRequest,
     UpdateAccessTrustRuleRequest,
     UpdateAutoscalingSettings,
@@ -400,6 +427,8 @@ from ._models import (
     UpdateSandboxPreviewParams,
     UpdateSandboxPreviewRequest,
     UpdateSandboxRequest,
+    UpdateSandboxScheduleParams,
+    UpdateSandboxScheduleRequest,
     UpdateSandboxVolumeParams,
     UpdateSandboxVolumeRequest,
     UpdateServiceAccountRequest,
@@ -486,6 +515,23 @@ class ApiClient:
         self._headers = headers
         self._timeout = timeout
 
+    def archive_sandbox(
+        self, *, sandbox_name: str, params: ArchiveSandboxParams | None = None
+    ) -> Sandbox:
+        """Archive a sandbox"""
+        return self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/archive",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[202],
+                error_codes=None,
+            ),
+        )
+
     def cleanup_images(
         self, *, params: CleanupImagesParams | None = None
     ) -> CleanupSandboxImagesResponse:
@@ -540,6 +586,27 @@ class ApiClient:
             ),
         )
 
+    def create_sandbox_instance_snapshot(
+        self,
+        *,
+        sandbox_name: str,
+        params: CreateSandboxInstanceSnapshotParams | None = None,
+        request: CreateSandboxSnapshotRequest,
+    ) -> SandboxSnapshot:
+        """Snapshot a sandbox"""
+        return self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots",
+                path_args=[sandbox_name],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
     def create_sandbox_preview(
         self,
         *,
@@ -576,6 +643,27 @@ class ApiClient:
                 method="POST",
                 path_fmt="/v1/sandboxes/instances/{}/previews/{}/tokens",
                 path_args=[sandbox_name, preview_name],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
+    def create_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        params: CreateSandboxScheduleParams | None = None,
+        request: CreateSandboxScheduleRequest,
+    ) -> SandboxSchedule:
+        """Create a sandbox schedule"""
+        return self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/schedules",
+                path_args=[sandbox_name],
                 body=request,
                 query=params,
                 success_codes=[201],
@@ -984,6 +1072,27 @@ class ApiClient:
             ),
         )
 
+    def delete_sandbox_instance_snapshot(
+        self,
+        *,
+        sandbox_name: str,
+        snapshot_id: str,
+        params: DeleteSandboxInstanceSnapshotParams | None = None,
+    ) -> SandboxSnapshot:
+        """Delete a sandbox's snapshot"""
+        return self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots/{}",
+                path_args=[sandbox_name, snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def delete_sandbox_preview(
         self,
         *,
@@ -1024,6 +1133,44 @@ class ApiClient:
                 success_codes=[204],
                 error_codes=None,
             )
+        )
+
+    def delete_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        schedule_id: str,
+        params: DeleteSandboxScheduleParams | None = None,
+    ) -> SandboxSchedule:
+        """Delete a sandbox schedule"""
+        return self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/sandboxes/instances/{}/schedules/{}",
+                path_args=[sandbox_name, schedule_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def delete_sandbox_snapshot(
+        self, *, snapshot_id: str, params: DeleteSandboxSnapshotParams | None = None
+    ) -> SandboxSnapshot:
+        """Delete a snapshot"""
+        return self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/sandboxes/snapshots/{}",
+                path_args=[snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
         )
 
     def delete_sandbox_volume(
@@ -1247,6 +1394,48 @@ class ApiClient:
                 body=request,
                 query=None,
                 success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def fork_sandbox(
+        self,
+        *,
+        sandbox_name: str,
+        params: ForkSandboxParams | None = None,
+        request: ForkSandboxRequest,
+    ) -> Sandbox:
+        """Fork a sandbox"""
+        return self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/fork",
+                path_args=[sandbox_name],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
+    def fork_sandbox_snapshot(
+        self,
+        *,
+        snapshot_id: str,
+        params: ForkSandboxSnapshotParams | None = None,
+        request: ForkSandboxSnapshotRequest,
+    ) -> Sandbox:
+        """Fork a snapshot into a new sandbox"""
+        return self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/snapshots/{}/fork",
+                path_args=[snapshot_id],
+                body=request,
+                query=params,
+                success_codes=[201],
                 error_codes=None,
             ),
         )
@@ -3022,6 +3211,44 @@ class ApiClient:
             ),
         )
 
+    def get_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        schedule_id: str,
+        params: GetSandboxScheduleParams | None = None,
+    ) -> SandboxSchedule:
+        """Get a sandbox schedule"""
+        return self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/schedules/{}",
+                path_args=[sandbox_name, schedule_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_sandbox_snapshot(
+        self, *, snapshot_id: str, params: GetSandboxSnapshotParams | None = None
+    ) -> SandboxSnapshot:
+        """Get a snapshot"""
+        return self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/snapshots/{}",
+                path_args=[snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def get_sandbox_volume(
         self, *, volume_name: str, params: GetSandboxVolumeParams | None = None
     ) -> SandboxVolume:
@@ -3049,6 +3276,23 @@ class ApiClient:
                 path_args=[],
                 body=None,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def get_secrets_usages(
+        self, *, secret_id: str, params: GetSecretsUsagesParams | None = None
+    ) -> SecretUsages:
+        """Lists the workloads that use a secret"""
+        return self._do_json(
+            SecretUsages,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/secrets/{}/usages",
+                path_args=[secret_id],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -3813,6 +4057,26 @@ class ApiClient:
             ),
         )
 
+    def list_sandbox_instance_snapshots(
+        self,
+        *,
+        sandbox_name: str,
+        params: ListSandboxInstanceSnapshotsParams | None = None,
+    ) -> ListSandboxSnapshotsResponse:
+        """List a sandbox's snapshots"""
+        return self._do_json(
+            ListSandboxSnapshotsResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     def list_sandbox_library_images(self) -> ListSandboxLibraryImagesResponse:
         """List built-in sandbox images"""
         return self._do_json(
@@ -3859,6 +4123,60 @@ class ApiClient:
                 method="GET",
                 path_fmt="/v1/sandboxes/instances/{}/previews",
                 path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def list_sandbox_schedule_executions(
+        self,
+        *,
+        sandbox_name: str,
+        params: ListSandboxScheduleExecutionsParams | None = None,
+    ) -> ListSandboxScheduleExecutionsResponse:
+        """List sandbox schedule executions"""
+        return self._do_json(
+            ListSandboxScheduleExecutionsResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/schedule_executions",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def list_sandbox_schedules(
+        self, *, sandbox_name: str, params: ListSandboxSchedulesParams | None = None
+    ) -> ListSandboxSchedulesResponse:
+        """List sandbox schedules"""
+        return self._do_json(
+            ListSandboxSchedulesResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/schedules",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def list_sandbox_snapshots(
+        self, *, params: ListSandboxSnapshotsParams | None = None
+    ) -> ListSandboxSnapshotsResponse:
+        """List snapshots"""
+        return self._do_json(
+            ListSandboxSnapshotsResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/snapshots",
+                path_args=[],
                 body=None,
                 query=params,
                 success_codes=[200],
@@ -6068,6 +6386,44 @@ class ApiClient:
             ),
         )
 
+    def restore_sandbox_instance_snapshot(
+        self,
+        *,
+        sandbox_name: str,
+        snapshot_id: str,
+        params: RestoreSandboxInstanceSnapshotParams | None = None,
+    ) -> SandboxSnapshot:
+        """Restore a sandbox from a snapshot"""
+        return self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots/{}/restore",
+                path_args=[sandbox_name, snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[202],
+                error_codes=None,
+            ),
+        )
+
+    def unarchive_sandbox(
+        self, *, sandbox_name: str, params: UnarchiveSandboxParams | None = None
+    ) -> Sandbox:
+        """Unarchive a sandbox"""
+        return self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/unarchive",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[202],
+                error_codes=None,
+            ),
+        )
+
     def update_drive(
         self,
         *,
@@ -6125,6 +6481,28 @@ class ApiClient:
                 method="PATCH",
                 path_fmt="/v1/sandboxes/instances/{}/previews/{}",
                 path_args=[sandbox_name, preview_name],
+                body=request,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    def update_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        schedule_id: str,
+        params: UpdateSandboxScheduleParams | None = None,
+        request: UpdateSandboxScheduleRequest,
+    ) -> SandboxSchedule:
+        """Update a sandbox schedule"""
+        return self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/sandboxes/instances/{}/schedules/{}",
+                path_args=[sandbox_name, schedule_id],
                 body=request,
                 query=params,
                 success_codes=[200],
@@ -6263,6 +6641,23 @@ class AsyncApiClient:
         self._headers = headers
         self._timeout = timeout
 
+    async def archive_sandbox(
+        self, *, sandbox_name: str, params: ArchiveSandboxParams | None = None
+    ) -> Sandbox:
+        """Archive a sandbox"""
+        return await self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/archive",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[202],
+                error_codes=None,
+            ),
+        )
+
     async def cleanup_images(
         self, *, params: CleanupImagesParams | None = None
     ) -> CleanupSandboxImagesResponse:
@@ -6317,6 +6712,27 @@ class AsyncApiClient:
             ),
         )
 
+    async def create_sandbox_instance_snapshot(
+        self,
+        *,
+        sandbox_name: str,
+        params: CreateSandboxInstanceSnapshotParams | None = None,
+        request: CreateSandboxSnapshotRequest,
+    ) -> SandboxSnapshot:
+        """Snapshot a sandbox"""
+        return await self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots",
+                path_args=[sandbox_name],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
     async def create_sandbox_preview(
         self,
         *,
@@ -6353,6 +6769,27 @@ class AsyncApiClient:
                 method="POST",
                 path_fmt="/v1/sandboxes/instances/{}/previews/{}/tokens",
                 path_args=[sandbox_name, preview_name],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
+    async def create_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        params: CreateSandboxScheduleParams | None = None,
+        request: CreateSandboxScheduleRequest,
+    ) -> SandboxSchedule:
+        """Create a sandbox schedule"""
+        return await self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/schedules",
+                path_args=[sandbox_name],
                 body=request,
                 query=params,
                 success_codes=[201],
@@ -6763,6 +7200,27 @@ class AsyncApiClient:
             ),
         )
 
+    async def delete_sandbox_instance_snapshot(
+        self,
+        *,
+        sandbox_name: str,
+        snapshot_id: str,
+        params: DeleteSandboxInstanceSnapshotParams | None = None,
+    ) -> SandboxSnapshot:
+        """Delete a sandbox's snapshot"""
+        return await self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots/{}",
+                path_args=[sandbox_name, snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def delete_sandbox_preview(
         self,
         *,
@@ -6803,6 +7261,44 @@ class AsyncApiClient:
                 success_codes=[204],
                 error_codes=None,
             )
+        )
+
+    async def delete_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        schedule_id: str,
+        params: DeleteSandboxScheduleParams | None = None,
+    ) -> SandboxSchedule:
+        """Delete a sandbox schedule"""
+        return await self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/sandboxes/instances/{}/schedules/{}",
+                path_args=[sandbox_name, schedule_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def delete_sandbox_snapshot(
+        self, *, snapshot_id: str, params: DeleteSandboxSnapshotParams | None = None
+    ) -> SandboxSnapshot:
+        """Delete a snapshot"""
+        return await self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="DELETE",
+                path_fmt="/v1/sandboxes/snapshots/{}",
+                path_args=[snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
         )
 
     async def delete_sandbox_volume(
@@ -7028,6 +7524,48 @@ class AsyncApiClient:
                 body=request,
                 query=None,
                 success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def fork_sandbox(
+        self,
+        *,
+        sandbox_name: str,
+        params: ForkSandboxParams | None = None,
+        request: ForkSandboxRequest,
+    ) -> Sandbox:
+        """Fork a sandbox"""
+        return await self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/fork",
+                path_args=[sandbox_name],
+                body=request,
+                query=params,
+                success_codes=[201],
+                error_codes=None,
+            ),
+        )
+
+    async def fork_sandbox_snapshot(
+        self,
+        *,
+        snapshot_id: str,
+        params: ForkSandboxSnapshotParams | None = None,
+        request: ForkSandboxSnapshotRequest,
+    ) -> Sandbox:
+        """Fork a snapshot into a new sandbox"""
+        return await self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/snapshots/{}/fork",
+                path_args=[snapshot_id],
+                body=request,
+                query=params,
+                success_codes=[201],
                 error_codes=None,
             ),
         )
@@ -8809,6 +9347,44 @@ class AsyncApiClient:
             ),
         )
 
+    async def get_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        schedule_id: str,
+        params: GetSandboxScheduleParams | None = None,
+    ) -> SandboxSchedule:
+        """Get a sandbox schedule"""
+        return await self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/schedules/{}",
+                path_args=[sandbox_name, schedule_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_sandbox_snapshot(
+        self, *, snapshot_id: str, params: GetSandboxSnapshotParams | None = None
+    ) -> SandboxSnapshot:
+        """Get a snapshot"""
+        return await self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/snapshots/{}",
+                path_args=[snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def get_sandbox_volume(
         self, *, volume_name: str, params: GetSandboxVolumeParams | None = None
     ) -> SandboxVolume:
@@ -8836,6 +9412,23 @@ class AsyncApiClient:
                 path_args=[],
                 body=None,
                 query=None,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def get_secrets_usages(
+        self, *, secret_id: str, params: GetSecretsUsagesParams | None = None
+    ) -> SecretUsages:
+        """Lists the workloads that use a secret"""
+        return await self._do_json(
+            SecretUsages,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/secrets/{}/usages",
+                path_args=[secret_id],
+                body=None,
+                query=params,
                 success_codes=[200],
                 error_codes=None,
             ),
@@ -9604,6 +10197,26 @@ class AsyncApiClient:
             ),
         )
 
+    async def list_sandbox_instance_snapshots(
+        self,
+        *,
+        sandbox_name: str,
+        params: ListSandboxInstanceSnapshotsParams | None = None,
+    ) -> ListSandboxSnapshotsResponse:
+        """List a sandbox's snapshots"""
+        return await self._do_json(
+            ListSandboxSnapshotsResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
     async def list_sandbox_library_images(self) -> ListSandboxLibraryImagesResponse:
         """List built-in sandbox images"""
         return await self._do_json(
@@ -9650,6 +10263,60 @@ class AsyncApiClient:
                 method="GET",
                 path_fmt="/v1/sandboxes/instances/{}/previews",
                 path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def list_sandbox_schedule_executions(
+        self,
+        *,
+        sandbox_name: str,
+        params: ListSandboxScheduleExecutionsParams | None = None,
+    ) -> ListSandboxScheduleExecutionsResponse:
+        """List sandbox schedule executions"""
+        return await self._do_json(
+            ListSandboxScheduleExecutionsResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/schedule_executions",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def list_sandbox_schedules(
+        self, *, sandbox_name: str, params: ListSandboxSchedulesParams | None = None
+    ) -> ListSandboxSchedulesResponse:
+        """List sandbox schedules"""
+        return await self._do_json(
+            ListSandboxSchedulesResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/instances/{}/schedules",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def list_sandbox_snapshots(
+        self, *, params: ListSandboxSnapshotsParams | None = None
+    ) -> ListSandboxSnapshotsResponse:
+        """List snapshots"""
+        return await self._do_json(
+            ListSandboxSnapshotsResponse,
+            _ApiRequest(
+                method="GET",
+                path_fmt="/v1/sandboxes/snapshots",
+                path_args=[],
                 body=None,
                 query=params,
                 success_codes=[200],
@@ -11875,6 +12542,44 @@ class AsyncApiClient:
             ),
         )
 
+    async def restore_sandbox_instance_snapshot(
+        self,
+        *,
+        sandbox_name: str,
+        snapshot_id: str,
+        params: RestoreSandboxInstanceSnapshotParams | None = None,
+    ) -> SandboxSnapshot:
+        """Restore a sandbox from a snapshot"""
+        return await self._do_json(
+            SandboxSnapshot,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/snapshots/{}/restore",
+                path_args=[sandbox_name, snapshot_id],
+                body=None,
+                query=params,
+                success_codes=[202],
+                error_codes=None,
+            ),
+        )
+
+    async def unarchive_sandbox(
+        self, *, sandbox_name: str, params: UnarchiveSandboxParams | None = None
+    ) -> Sandbox:
+        """Unarchive a sandbox"""
+        return await self._do_json(
+            Sandbox,
+            _ApiRequest(
+                method="POST",
+                path_fmt="/v1/sandboxes/instances/{}/unarchive",
+                path_args=[sandbox_name],
+                body=None,
+                query=params,
+                success_codes=[202],
+                error_codes=None,
+            ),
+        )
+
     async def update_drive(
         self,
         *,
@@ -11932,6 +12637,28 @@ class AsyncApiClient:
                 method="PATCH",
                 path_fmt="/v1/sandboxes/instances/{}/previews/{}",
                 path_args=[sandbox_name, preview_name],
+                body=request,
+                query=params,
+                success_codes=[200],
+                error_codes=None,
+            ),
+        )
+
+    async def update_sandbox_schedule(
+        self,
+        *,
+        sandbox_name: str,
+        schedule_id: str,
+        params: UpdateSandboxScheduleParams | None = None,
+        request: UpdateSandboxScheduleRequest,
+    ) -> SandboxSchedule:
+        """Update a sandbox schedule"""
+        return await self._do_json(
+            SandboxSchedule,
+            _ApiRequest(
+                method="PATCH",
+                path_fmt="/v1/sandboxes/instances/{}/schedules/{}",
+                path_args=[sandbox_name, schedule_id],
                 body=request,
                 query=params,
                 success_codes=[200],

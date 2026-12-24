@@ -10,7 +10,7 @@ from collections.abc import (
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Self, overload
+from typing import Any, Self, overload
 
 import httpx
 
@@ -67,6 +67,12 @@ from baseten.sandbox._info import (
 )
 from baseten.sandbox._retry import SandboxRetryOptions, resolve_retry_options
 from baseten.sandbox._sandbox import AsyncSandbox, Sandbox
+from baseten.sandbox._snapshots import (
+    AsyncSnapshotClient,
+    AsyncSnapshotClientContext,
+    SnapshotClient,
+    SnapshotClientContext,
+)
 from baseten.sandbox._volumes import (
     AsyncVolumeClient,
     AsyncVolumeClientContext,
@@ -131,7 +137,7 @@ class SandboxCreateResult(Sandbox):
     """The sandbox as reported when creation returned."""
 
     def __init__(self, context: SandboxContext, info: SandboxInfo) -> None:
-        """Internal. Returned by :meth:`SandboxClient.create`.
+        """Internal. Returned by :meth:`SandboxClient.create` and :meth:`SandboxClient.fork`.
 
         :meta private:
         """
@@ -146,7 +152,7 @@ class AsyncSandboxCreateResult(AsyncSandbox):
     """The sandbox as reported when creation returned."""
 
     def __init__(self, context: AsyncSandboxContext, info: SandboxInfo) -> None:
-        """Internal. Returned by :meth:`AsyncSandboxClient.create`.
+        """Internal. Returned by :meth:`AsyncSandboxClient.create` and :meth:`AsyncSandboxClient.fork`.
 
         :meta private:
         """
@@ -287,6 +293,9 @@ class SandboxClient:
         self._volumes = VolumeClient(
             VolumeClientContext(raw_api=self._raw_api, team_id=team_id)
         )
+        self._snapshots = SnapshotClient(
+            SnapshotClientContext(raw_api=self._raw_api, team_id=team_id)
+        )
 
     @property
     def options(self) -> SandboxClientOptions:
@@ -307,6 +316,11 @@ class SandboxClient:
     def volumes(self) -> VolumeClient:
         """Persistent volumes that sandboxes mount."""
         return self._volumes
+
+    @property
+    def snapshots(self) -> SnapshotClient:
+        """Snapshots of sandboxes in the team, whichever sandbox they were taken from."""
+        return self._snapshots
 
     @property
     def raw_api(self) -> baseten.client.managementapi.ApiClient:
@@ -412,6 +426,96 @@ class SandboxClient:
                 ),
             )
         return sandbox_info_from_api(sandbox)
+
+    @overload
+    def fork(
+        self,
+        *,
+        name: str,
+        source_name: str,
+        envs: Mapping[str, SandboxEnvValue] | None = None,
+        labels: Mapping[str, str] | None = None,
+        lifecycle: SandboxLifecycle | None = None,
+    ) -> SandboxCreateResult: ...
+
+    @overload
+    def fork(
+        self,
+        *,
+        name: str,
+        snapshot_id: str,
+        envs: Mapping[str, SandboxEnvValue] | None = None,
+        labels: Mapping[str, str] | None = None,
+        lifecycle: SandboxLifecycle | None = None,
+    ) -> SandboxCreateResult: ...
+
+    def fork(
+        self,
+        *,
+        name: str,
+        source_name: str | None = None,
+        snapshot_id: str | None = None,
+        envs: Mapping[str, SandboxEnvValue] | None = None,
+        labels: Mapping[str, str] | None = None,
+        lifecycle: SandboxLifecycle | None = None,
+    ) -> SandboxCreateResult:
+        """Create a sandbox from a running sandbox's current state, or from a snapshot.
+
+        The new sandbox gets the source's memory and filesystem, and runs the
+        image, memory, CPU, region, and ports of the source, or of the
+        snapshot's sandbox. Check its status before using it. Exactly one of
+        *source_name* and *snapshot_id* is required.
+
+        Args:
+            name: Unique name of the new sandbox. Names of failed or
+                terminated sandboxes can be reused; an active sandbox reserves
+                its name.
+            source_name: Name of the running sandbox to copy. It keeps running
+                unchanged. It must not mount a persistent volume, which stays
+                attached to it.
+            snapshot_id: Identifier of a ``READY`` snapshot to start from.
+                Several sandboxes can be forked from one snapshot at the same
+                time.
+            envs: Environment variables added on top of the source's, by
+                name. A variable the source already has takes this value;
+                every other one is kept.
+            labels: Labels of the new sandbox. The source's labels are not
+                copied.
+            lifecycle: When the new sandbox is deleted automatically,
+                replacing the source's. ``None`` keeps the source sandbox's
+                lifecycle, or for a snapshot, its sandbox's lifecycle while
+                that sandbox exists and the default otherwise.
+        """
+        fields = _fork_fields(
+            name=name,
+            source_name=source_name,
+            snapshot_id=snapshot_id,
+            envs=envs,
+            labels=labels,
+            lifecycle=lifecycle,
+        )
+        team = set_fields(team_id=self._options.team_id)
+        with self._control_api() as api:
+            if source_name is not None:
+                sandbox = api.fork_sandbox(
+                    sandbox_name=source_name,
+                    params=baseten.client.managementapi.ForkSandboxParams(**team),
+                    request=baseten.client.managementapi.ForkSandboxRequest(**fields),
+                )
+            else:
+                # _fork_fields checked that exactly one source is set.
+                assert snapshot_id is not None
+                sandbox = api.fork_sandbox_snapshot(
+                    snapshot_id=snapshot_id,
+                    params=baseten.client.managementapi.ForkSandboxSnapshotParams(
+                        **team
+                    ),
+                    request=baseten.client.managementapi.ForkSandboxSnapshotRequest(
+                        **fields
+                    ),
+                )
+        info = sandbox_info_from_api(sandbox)
+        return SandboxCreateResult(self._sandbox_context(info.name, info.url), info)
 
     @overload
     def get(self, *, name: str) -> Sandbox: ...
@@ -545,6 +649,44 @@ class SandboxClient:
             sandbox = api.delete_sandbox(
                 sandbox_name=name,
                 params=baseten.client.managementapi.DeleteSandboxParams(
+                    **set_fields(team_id=self._options.team_id)
+                ),
+            )
+        return sandbox_info_from_api(sandbox)
+
+    def archive(self, *, name: str) -> SandboxInfo:
+        """Archive a running sandbox: save its filesystem and shut it down.
+
+        The sandbox keeps its record and name. Archiving continues after this
+        returns, so the returned record shows it as ``ARCHIVING``; check its
+        status until it is ``ARCHIVED``. Bring it back with :meth:`unarchive`.
+
+        Args:
+            name: Name of the sandbox.
+        """
+        with self._control_api() as api:
+            sandbox = api.archive_sandbox(
+                sandbox_name=name,
+                params=baseten.client.managementapi.ArchiveSandboxParams(
+                    **set_fields(team_id=self._options.team_id)
+                ),
+            )
+        return sandbox_info_from_api(sandbox)
+
+    def unarchive(self, *, name: str) -> SandboxInfo:
+        """Bring an archived sandbox back with its filesystem, under the same name.
+
+        The returned record shows it as ``UNARCHIVING``; check its status with
+        this client until it is ``DEPLOYED``. Reading the sandbox is what moves
+        it along, so this client's key must be able to write sandboxes.
+
+        Args:
+            name: Name of the sandbox.
+        """
+        with self._control_api() as api:
+            sandbox = api.unarchive_sandbox(
+                sandbox_name=name,
+                params=baseten.client.managementapi.UnarchiveSandboxParams(
                     **set_fields(team_id=self._options.team_id)
                 ),
             )
@@ -711,6 +853,9 @@ class AsyncSandboxClient:
         self._volumes = AsyncVolumeClient(
             AsyncVolumeClientContext(raw_api=self._raw_api, team_id=team_id)
         )
+        self._snapshots = AsyncSnapshotClient(
+            AsyncSnapshotClientContext(raw_api=self._raw_api, team_id=team_id)
+        )
 
     @property
     def options(self) -> SandboxClientOptions:
@@ -731,6 +876,11 @@ class AsyncSandboxClient:
     def volumes(self) -> AsyncVolumeClient:
         """Persistent volumes that sandboxes mount."""
         return self._volumes
+
+    @property
+    def snapshots(self) -> AsyncSnapshotClient:
+        """Snapshots of sandboxes in the team, whichever sandbox they were taken from."""
+        return self._snapshots
 
     @property
     def raw_api(self) -> baseten.client.managementapi.AsyncApiClient:
@@ -803,6 +953,72 @@ class AsyncSandboxClient:
                 ),
             )
         return sandbox_info_from_api(sandbox)
+
+    @overload
+    async def fork(
+        self,
+        *,
+        name: str,
+        source_name: str,
+        envs: Mapping[str, SandboxEnvValue] | None = None,
+        labels: Mapping[str, str] | None = None,
+        lifecycle: SandboxLifecycle | None = None,
+    ) -> AsyncSandboxCreateResult: ...
+
+    @overload
+    async def fork(
+        self,
+        *,
+        name: str,
+        snapshot_id: str,
+        envs: Mapping[str, SandboxEnvValue] | None = None,
+        labels: Mapping[str, str] | None = None,
+        lifecycle: SandboxLifecycle | None = None,
+    ) -> AsyncSandboxCreateResult: ...
+
+    async def fork(
+        self,
+        *,
+        name: str,
+        source_name: str | None = None,
+        snapshot_id: str | None = None,
+        envs: Mapping[str, SandboxEnvValue] | None = None,
+        labels: Mapping[str, str] | None = None,
+        lifecycle: SandboxLifecycle | None = None,
+    ) -> AsyncSandboxCreateResult:
+        """Fork a sandbox or a snapshot. As :meth:`SandboxClient.fork`."""
+        fields = _fork_fields(
+            name=name,
+            source_name=source_name,
+            snapshot_id=snapshot_id,
+            envs=envs,
+            labels=labels,
+            lifecycle=lifecycle,
+        )
+        team = set_fields(team_id=self._options.team_id)
+        with self._control_api() as api:
+            if source_name is not None:
+                sandbox = await api.fork_sandbox(
+                    sandbox_name=source_name,
+                    params=baseten.client.managementapi.ForkSandboxParams(**team),
+                    request=baseten.client.managementapi.ForkSandboxRequest(**fields),
+                )
+            else:
+                # _fork_fields checked that exactly one source is set.
+                assert snapshot_id is not None
+                sandbox = await api.fork_sandbox_snapshot(
+                    snapshot_id=snapshot_id,
+                    params=baseten.client.managementapi.ForkSandboxSnapshotParams(
+                        **team
+                    ),
+                    request=baseten.client.managementapi.ForkSandboxSnapshotRequest(
+                        **fields
+                    ),
+                )
+        info = sandbox_info_from_api(sandbox)
+        return AsyncSandboxCreateResult(
+            self._sandbox_context(info.name, info.url), info
+        )
 
     @overload
     async def get(self, *, name: str) -> AsyncSandbox: ...
@@ -896,6 +1112,28 @@ class AsyncSandboxClient:
             )
         return sandbox_info_from_api(sandbox)
 
+    async def archive(self, *, name: str) -> SandboxInfo:
+        """Archive a sandbox. As :meth:`SandboxClient.archive`."""
+        with self._control_api() as api:
+            sandbox = await api.archive_sandbox(
+                sandbox_name=name,
+                params=baseten.client.managementapi.ArchiveSandboxParams(
+                    **set_fields(team_id=self._options.team_id)
+                ),
+            )
+        return sandbox_info_from_api(sandbox)
+
+    async def unarchive(self, *, name: str) -> SandboxInfo:
+        """Unarchive a sandbox. As :meth:`SandboxClient.unarchive`."""
+        with self._control_api() as api:
+            sandbox = await api.unarchive_sandbox(
+                sandbox_name=name,
+                params=baseten.client.managementapi.UnarchiveSandboxParams(
+                    **set_fields(team_id=self._options.team_id)
+                ),
+            )
+        return sandbox_info_from_api(sandbox)
+
     async def close(self) -> None:
         """Close the client, optionally closing the underlying HTTP client."""
         if self.close_http_client_on_close:
@@ -932,6 +1170,37 @@ class AsyncSandboxClient:
             team_id=self._options.team_id,
             retry=self._retry,
         )
+
+
+def _fork_fields(
+    *,
+    name: str,
+    source_name: str | None,
+    snapshot_id: str | None,
+    envs: Mapping[str, SandboxEnvValue] | None,
+    labels: Mapping[str, str] | None,
+    lifecycle: SandboxLifecycle | None,
+) -> dict[str, Any]:
+    """Check a fork has exactly one source, and give its request's set fields.
+
+    Both sources take the same fields, so one set serves either request.
+    """
+    sources = [
+        key
+        for key, value in (("source_name", source_name), ("snapshot_id", snapshot_id))
+        if value is not None
+    ]
+    if len(sources) != 1:
+        raise TypeError(
+            "a fork needs exactly one of source_name or snapshot_id, got "
+            + (", ".join(sources) or "none")
+        )
+    return set_fields(
+        name=name,
+        envs=None if envs is None else envs_to_api(envs),
+        labels=None if labels is None else dict(labels),
+        lifecycle=None if lifecycle is None else lifecycle_to_api(lifecycle),
+    )
 
 
 def _use_http2(http2: bool | None) -> bool:
